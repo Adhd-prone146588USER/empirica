@@ -1,105 +1,142 @@
-"""Transparent low-order feature-slice discovery baseline."""
+"""Failure-slice discovery with an honest split between search and confirmation.
+
+*Search* scores every one- and two-condition threshold conjunction on one half of the labelled
+deployment data. *Confirmation* re-tests only the few survivors on rows the search never saw, so
+its p-values and effect estimates carry no search-induced selection bias. Confirmation uses
+Fisher's exact test with Holm's step-down adjustment, which controls the family-wise error rate
+under arbitrary dependence between overlapping slices.
+
+Note what is being claimed: "error in this region is higher than elsewhere". That is true of any
+region with inherently noisy labels. Whether it is a *fixable failure* is the investigation
+engine's question, not this module's.
+"""
 
 from __future__ import annotations
 
-from itertools import combinations, product
+from dataclasses import dataclass
 
 import numpy as np
-import pandas as pd
 from scipy.stats import fisher_exact
 
-
-def _candidate_thresholds(values: np.ndarray, max_thresholds: int = 17) -> np.ndarray:
-    quantiles = np.linspace(0.10, 0.90, max_thresholds)
-    return np.unique(np.quantile(values, quantiles))
+from empirica.types import Condition, FloatArray, Slice
 
 
-def _bh_adjust(p_values: np.ndarray) -> np.ndarray:
-    """Benjamini-Hochberg false-discovery-rate adjustment."""
-    order = np.argsort(p_values)
-    ranked = p_values[order] * len(p_values) / np.arange(1, len(p_values) + 1)
-    adjusted = np.minimum.accumulate(ranked[::-1])[::-1]
-    q_values = np.empty_like(adjusted)
-    q_values[order] = np.minimum(adjusted, 1.0)
-    return q_values
+@dataclass(frozen=True)
+class DiscoveryConfig:
+    n_thresholds: int = 17
+    min_support: float = 0.05
+    max_support: float = 0.40
+    max_candidates: int = 3
+    max_overlap: float = 0.5
+    alpha: float = 0.05
 
 
-def discover_error_slices(
-    frame: pd.DataFrame,
-    predictions: np.ndarray,
-    *,
-    target_col: str = "target",
-    min_support: float = 0.03,
-    max_features: int = 6,
-    max_order: int = 2,
-) -> pd.DataFrame:
-    """Rank conjunctions of feature-threshold conditions with elevated error rates.
+@dataclass(frozen=True)
+class SliceFinding:
+    """A candidate slice with search-set and confirmation-set evidence kept apart."""
 
-    This transparent baseline enumerates one- and two-feature slices, uses a one-sided
-    Fisher exact test against the complement, and applies Benjamini-Hochberg correction
-    across all tested slices. It is intentionally bounded; it is not the final research
-    contribution.
+    where: Slice
+    search_lift: float
+    confirm_lift: float
+    confirm_lift_low: float
+    confirm_error: float
+    confirm_n: int
+    p_value: float
+    p_adjusted: float
+    confirmed: bool
+
+
+def _llr(errors_in: FloatArray, n_in: FloatArray, total_err: float, total: float) -> FloatArray:
+    """Signed binomial log-likelihood ratio of slice versus complement error rates."""
+    n_out = total - n_in
+    e_out = total_err - errors_in
+
+    def loglik(e: FloatArray, n: FloatArray) -> FloatArray:
+        p = np.clip(e / np.maximum(n, 1), 1e-12, 1 - 1e-12)
+        return np.asarray(e * np.log(p) + (n - e) * np.log1p(-p))
+
+    pooled = np.clip(total_err / total, 1e-12, 1 - 1e-12)
+    null = total_err * np.log(pooled) + (total - total_err) * np.log1p(-pooled)
+    stat = loglik(errors_in, n_in) + loglik(e_out, n_out) - null
+    lift = errors_in / np.maximum(n_in, 1) - e_out / np.maximum(n_out, 1)
+    return np.asarray(np.where(lift > 0, stat, -stat))
+
+
+def search_slices(x: FloatArray, err: FloatArray,
+                  config: DiscoveryConfig | None = None) -> list[tuple[Slice, float]]:
+    """Return up to ``max_candidates`` mutually non-redundant slices, best first."""
+    config = config or DiscoveryConfig()
+    if len(x) != len(err):
+        raise ValueError("x and err must have the same number of rows")
+    if len(x) == 0:
+        raise ValueError("cannot search an empty dataset")
+    conditions: list[Condition] = []
+    for j in range(x.shape[1]):
+        for t in np.unique(np.quantile(x[:, j], np.linspace(0.1, 0.9, config.n_thresholds))):
+            conditions += [Condition(j, ">", float(t)), Condition(j, "<=", float(t))]
+    m = np.column_stack([c.mask(x) for c in conditions]).astype(np.float64)
+    n_pair = m.T @ m
+    e_pair = m.T @ (m * err[:, None])
+    feature = np.array([c.feature for c in conditions])
+    # Diagonal entries are the single-condition slices; same-feature pairs are intervals.
+    allowed = np.triu(np.ones_like(n_pair, dtype=bool), 1) & (feature[:, None] != feature[None, :])
+    np.fill_diagonal(allowed, True)
+    support = n_pair / len(x)
+    allowed &= (support >= config.min_support) & (support <= config.max_support)
+    score = np.where(allowed, _llr(e_pair, n_pair, float(err.sum()), float(len(x))), -np.inf)
+
+    found: list[tuple[Slice, float]] = []
+    chosen: list[np.ndarray] = []
+    for flat in np.argsort(score, axis=None)[::-1][:5000]:
+        i, k = np.unravel_index(flat, score.shape)
+        if score[i, k] <= 0:
+            break
+        mask = (m[:, i] * m[:, k]) > 0
+        if any((mask & c).sum() / (mask | c).sum() > config.max_overlap for c in chosen):
+            continue
+        members = (conditions[i],) if i == k else (conditions[i], conditions[k])
+        found.append((Slice(members), float(err[mask].mean() - err[~mask].mean())))
+        chosen.append(mask)
+        if len(found) == config.max_candidates:
+            break
+    return found
+
+
+def holm(p: FloatArray) -> FloatArray:
+    """Holm step-down adjusted p-values."""
+    order = np.argsort(p)
+    scaled = (len(p) - np.arange(len(p))) * p[order]
+    out = np.empty_like(p, dtype=float)
+    out[order] = np.minimum(np.maximum.accumulate(scaled), 1.0)
+    return out
+
+
+def discover(x_search: FloatArray, err_search: FloatArray, x_confirm: FloatArray,
+             err_confirm: FloatArray, config: DiscoveryConfig | None = None) -> list[SliceFinding]:
+    """Search on one sample, confirm on another. Unconfirmed candidates are returned too.
+
+    Findings are ordered by confirmation status, then by the lower 95% confidence bound on
+    excess error, so a severe, well-supported slice outranks a larger but milder one.
     """
-    if max_order < 1 or max_order > 2:
-        raise ValueError("baseline supports max_order=1 or 2")
-    y = frame[target_col].to_numpy()
-    pred = np.asarray(predictions)
-    if len(y) != len(pred):
-        raise ValueError("predictions and frame must have the same number of rows")
-    if len(y) == 0:
-        raise ValueError("frame must not be empty")
-
-    errors = (pred != y).astype(int)
-    features = [c for c in frame.columns if c not in {target_col, "row_id"}][:max_features]
-    thresholds = {f: _candidate_thresholds(frame[f].to_numpy()) for f in features}
-    masks = {
-        (f, op, float(t)): (frame[f].to_numpy() > t if op == ">" else frame[f].to_numpy() <= t)
-        for f in features
-        for t in thresholds[f]
-        for op in (">", "<=")
-    }
-
-    rows: list[dict[str, object]] = []
-    for order in range(1, max_order + 1):
-        for feature_group in combinations(features, order):
-            candidate_groups = [
-                [(f, op, float(t)) for t in thresholds[f] for op in (">", "<=")]
-                for f in feature_group
-            ]
-            for conditions in product(*candidate_groups):
-                mask = np.logical_and.reduce([masks[c] for c in conditions])
-                support = float(mask.mean())
-                if support < min_support or support > 1.0 - min_support:
-                    continue
-                n_slice = int(mask.sum())
-                n_rest = len(mask) - n_slice
-                err_slice = int(errors[mask].sum())
-                err_rest = int(errors[~mask].sum())
-                rate_slice = err_slice / n_slice
-                rate_rest = err_rest / n_rest
-                table = [[err_slice, n_slice - err_slice], [err_rest, n_rest - err_rest]]
-                p_value = float(fisher_exact(table, alternative="greater").pvalue)
-                rows.append({
-                    "conditions": [
-                        {"feature": f, "operator": op, "threshold": t}
-                        for f, op, t in conditions
-                    ],
-                    "order": order,
-                    "support": support,
-                    "n": n_slice,
-                    "error_rate": rate_slice,
-                    "complement_error_rate": rate_rest,
-                    "error_rate_lift": rate_slice - rate_rest,
-                    "p_value": p_value,
-                })
-
-    if not rows:
-        return pd.DataFrame(columns=[
-            "conditions", "order", "support", "n", "error_rate",
-            "complement_error_rate", "error_rate_lift", "p_value", "q_value",
-        ])
-    result = pd.DataFrame(rows)
-    result["q_value"] = _bh_adjust(result["p_value"].to_numpy())
-    return result.sort_values(
-        ["q_value", "error_rate_lift", "support"], ascending=[True, False, False]
-    ).reset_index(drop=True)
+    config = config or DiscoveryConfig()
+    candidates = search_slices(x_search, err_search, config)
+    if not candidates:
+        return []
+    raw: list[tuple[Slice, float, float, float, float, int, float]] = []
+    for where, lift in candidates:
+        mask = where.mask(x_confirm)
+        a, n_in = int(err_confirm[mask].sum()), int(mask.sum())
+        b, n_out = int(err_confirm[~mask].sum()), int((~mask).sum())
+        if n_in == 0 or n_out == 0:
+            raw.append((where, lift, 0.0, -1.0, 0.0, n_in, 1.0))
+            continue
+        p = float(fisher_exact([[a, n_in - a], [b, n_out - b]], alternative="greater").pvalue)
+        r_in, r_out = a / n_in, b / n_out
+        se = np.sqrt(r_in * (1 - r_in) / n_in + r_out * (1 - r_out) / n_out)
+        raw.append((where, lift, r_in - r_out, float(r_in - r_out - 1.96 * se), r_in, n_in, p))
+    adjusted = holm(np.array([r[-1] for r in raw]))
+    findings = [
+        SliceFinding(where, lift, clift, low, cerr, n, p, float(q), bool(q <= config.alpha))
+        for (where, lift, clift, low, cerr, n, p), q in zip(raw, adjusted, strict=True)
+    ]
+    return sorted(findings, key=lambda f: (not f.confirmed, -f.confirm_lift_low))
