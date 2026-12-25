@@ -102,6 +102,7 @@ def test_one_user_can_never_reach_anothers_data(platform):
     ada, eve = platform.client(), platform.client("eve@example.com")
     project = ok(ada.post(f"{API}/projects", json={"name": "private"}))["id"]
     d = ok(upload(ada, project, "d", loans(300, 0)[0], target="late"))["id"]
+    reference = ok(upload(ada, project, "r", loans(300, 1)[0], target="late"))["id"]
     platform.work()
     m = ok(ada.post(f"{API}/projects/{project}/models", json={
         "kind": "recipe", "name": "m", "training_dataset_id": d, "target": "late",
@@ -110,7 +111,7 @@ def test_one_user_can_never_reach_anothers_data(platform):
     i = ok(ada.post(f"{API}/projects/{project}/investigations", json={
         "name": "i", "model_id": m, "deployment_dataset_id": d}))["id"]
     mo = ok(ada.post(f"{API}/projects/{project}/monitors", json={
-        "name": "mo", "model_id": m, "reference_dataset_id": d}))["id"]
+        "name": "mo", "model_id": m, "reference_dataset_id": reference}))["id"]
     ids = {"project_id": project, "dataset_id": d, "model_id": m, "investigation_id": i,
            "monitor_id": mo}
     tried = 0

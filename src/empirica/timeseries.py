@@ -60,7 +60,7 @@ def _recursive(model_of: Callable[[], Any]) -> Callable[[FloatArray, ForecastCon
             phase = 2 * np.pi * t / cfg.season
             row = [history[t - k] for k in lags] + [np.sin(phase), np.cos(phase)]
             history.append(float(model.predict(np.array([row]))[0]))
-        return np.array(history[-cfg.horizon:]) * scale + level
+        return np.asarray(np.array(history[-cfg.horizon:]) * scale + level, dtype=np.float64)
     return forecast
 
 
