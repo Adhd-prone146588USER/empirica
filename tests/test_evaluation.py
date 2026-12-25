@@ -18,12 +18,14 @@ from empirica.benchmark.evaluate import (
 from empirica.benchmark.report import build_report, to_markdown
 from empirica.benchmark.study import StudyConfig, run_study
 from empirica.experiments import OBSERVATIONS
+from empirica.hypotheses import Compound
 from empirica.hypotheses import Mechanism as M
 from empirica.planner import Policy, Verdict
 from empirica.twin import OUTCOMES
 
 BY_NAME = {s.name: s for s in SCENARIOS}
-S, U, N = Verdict.SUPPORTED, Verdict.EXHAUSTED, Verdict.UNMODELLED
+S, U, N = Verdict.SUPPORTED, Verdict.EXHAUSTED, Verdict.NO_FIT
+PAIR = Compound.of(M.LABEL, M.SHORTCUT)
 
 
 @pytest.mark.parametrize(("scenario", "verdict", "leading", "credible", "expected"), [
@@ -38,6 +40,11 @@ S, U, N = Verdict.SUPPORTED, Verdict.EXHAUSTED, Verdict.UNMODELLED
     ("train_feature_corruption", N, M.UNMODELLED, (M.UNMODELLED,), "correct"),
     ("train_feature_corruption", S, M.LABEL, (M.LABEL,), "wrong"),
     ("label_random+shortcut", S, M.SHORTCUT, (M.SHORTCUT,), "partial"),
+    ("label_random+shortcut", S, PAIR, (PAIR,), "correct"),
+    # Blaming an innocent second cause is a false claim, even though the first is right.
+    ("label_random", S, PAIR, (PAIR,), "wrong"),
+    # "Nothing listed fits" is an abstention: right only when that is true.
+    ("label_random", N, M.UNMODELLED, (M.UNMODELLED,), "abstain"),
 ])
 def test_grading_rewards_justified_answers_only(scenario, verdict, leading, credible, expected):
     assert grade(BY_NAME[scenario], verdict, leading, credible) == expected

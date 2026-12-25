@@ -21,6 +21,7 @@ import numpy as np
 
 from empirica.experiments import (
     EXPERIMENTS,
+    MeasurementRejected,
     MeasurementRequired,
     Outcome,
     Workbench,
@@ -149,8 +150,9 @@ def run_investigation(site: Site, where: Slice, config: EngineConfig | None = No
     """Investigate why ``where`` fails, using only the ``Site`` interface.
 
     An experiment that raises is recorded with status ``failed`` and removed from the menu; the
-    investigation continues without it. ``MeasurementRequired`` is not a failure: it propagates to
-    the caller after ``save`` has been given the checkpoint to resume from.
+    investigation continues without it. ``MeasurementRequired`` and ``MeasurementRejected`` are not
+    failures: they propagate to the caller after ``save`` has been given the
+    checkpoint to resume from.
 
     If no single mechanism can produce the data, compound causes are simulated and the
     investigation continues with the remaining budget.
@@ -182,7 +184,7 @@ def run_investigation(site: Site, where: Slice, config: EngineConfig | None = No
             start = time.perf_counter()
             try:
                 result = EXPERIMENTS[name].run(bench)
-            except MeasurementRequired:
+            except (MeasurementRequired, MeasurementRejected):
                 if save:
                     save(state)
                 raise

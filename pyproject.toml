@@ -28,7 +28,7 @@ where = ["src"]
 empirica_server = ["migrations/*.mako"]
 
 [tool.pytest.ini_options]
-pythonpath = ["src"]
+pythonpath = ["src", "tests/server"]
 testpaths = ["tests"]
 
 [tool.ruff]

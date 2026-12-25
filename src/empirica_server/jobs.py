@@ -160,13 +160,14 @@ def _investigate(ctx: Context, job: Job) -> Plan:
     files |= {f"answer_{name}.csv": blob for name, blob in given.items()}
     if i.checkpoint:
         files["checkpoint.npz"] = i.checkpoint
-    i.status = "running"
+    i.status, i.error = "running", None
     declined = {a.experiment for a in answers if a.status == "declined"}
     return Plan("investigate", {
         "spec": m.spec, "slice": chosen_slice(i), "answers": sorted(given),
         "seed": i.config.get("seed", 0), "budget": i.config["budget"],
         "unavailable": sorted({*i.config.get("unavailable", []), *declined}),
-        "prior": history_prior(ctx, i), "workers": ctx.settings.engine_workers}, files)
+        "prior": history_prior(ctx, i), "workers": ctx.settings.engine_workers,
+        "twins": ctx.settings.engine_twins, "candidates": ctx.settings.engine_candidates}, files)
 
 
 def _store_file(ctx: Context, path: Path) -> str:

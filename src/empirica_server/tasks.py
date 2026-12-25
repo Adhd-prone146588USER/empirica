@@ -16,7 +16,13 @@ import numpy as np
 import pandas as pd
 
 from empirica.discovery import discover
-from empirica.experiments import EXPERIMENTS, MeasurementRequired, Workbench, to_scale
+from empirica.experiments import (
+    EXPERIMENTS,
+    MeasurementRejected,
+    MeasurementRequired,
+    Workbench,
+    to_scale,
+)
 from empirica.hypotheses import HYPOTHESES, Mechanism, parts_of
 from empirica.investigation import (
     REASONS,
@@ -55,14 +61,6 @@ from empirica.types import FloatArray, IntArray, SiteData, Slice
 Emit = Callable[[str, dict[str, Any]], None]
 Params = dict[str, Any]
 SPLIT = {"search": 0.30, "experiment": 0.40, "verify": 0.30}
-
-
-class MeasurementRejected(DataError):
-    """Supplied measurements could not be used. The investigation keeps waiting."""
-
-    def __init__(self, experiment: str, message: str) -> None:
-        super().__init__(message)
-        self.experiment = experiment
 
 
 class Inputs:
@@ -130,6 +128,7 @@ class UploadedSite:
                                self.inputs.limits)
         except DataError as exc:
             raise MeasurementRejected(experiment, str(exc)) from exc
+        frame = frame.map(_undo_defuse).rename(columns=_undo_defuse)
         if experiment == "acquire_train":
             if len(frame) < count:
                 raise MeasurementRejected(
@@ -399,12 +398,21 @@ def _template(site: UploadedSite, request: MeasurementRequired, where: Slice, ou
         frame, source = inputs.training[inside].head(3), np.empty(0, dtype=np.int64)
     path = out / "template.csv"
     # A leading apostrophe stops spreadsheets from running formula-like text.
-    frame.map(_defuse).to_csv(path, index=False)
+    frame.map(_defuse).rename(columns=_defuse).to_csv(path, index=False)
     return path.name, [int(r) for r in source]
 
 
+FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r")
+
+
 def _defuse(value: Any) -> Any:
-    return f"'{value}" if isinstance(value, str) and value[:1] in "=+-@\t\r" else value
+    return f"'{value}" if isinstance(value, str) and value.startswith(FORMULA_STARTS) else value
+
+
+def _undo_defuse(value: Any) -> Any:
+    """Inverse of :func:`_defuse`, so that a filled-in template returns the original values."""
+    guarded = isinstance(value, str) and value[:1] == "'" and value[1:].startswith(FORMULA_STARTS)
+    return value[1:] if guarded else value
 
 
 def investigate(directory: Path, params: Params, emit: Emit, out: Path) -> Params:
@@ -413,7 +421,8 @@ def investigate(directory: Path, params: Params, emit: Emit, out: Path) -> Param
     where = Slice.from_list(params["slice"])
     site = UploadedSite(inputs, set(params["answers"]))
     prior = params.get("prior")
-    config = EngineConfig(seed=params["seed"], learner=inputs.learner,
+    config = EngineConfig(seed=params["seed"], learner=inputs.learner, worlds=params["twins"],
+                          candidates=params["candidates"],
                           prior=tuple(prior) if prior else None)
     config = replace(config, planner=replace(config.planner, budget=params["budget"]))
     saved = directory / "checkpoint.npz"
@@ -436,12 +445,6 @@ def investigate(directory: Path, params: Params, emit: Emit, out: Path) -> Param
             "experiment": request.experiment, "count": request.count, "template": template,
             "rows": [{"row_id": r, "file_row": s}
                      for r, s in zip(request.rows, source, strict=False)]}}
-    # A rejected answer must not be recorded as a failed experiment.
-    rejected = next((why for why in state.failures.values()
-                     if why.startswith(MeasurementRejected.__name__)), None)
-    if rejected is not None:
-        name = next(k for k, why in state.failures.items() if why == rejected)
-        raise MeasurementRejected(name, rejected.split(": ", 1)[1])
     records = [{**r.stable(), "seconds": r.seconds,
                 "scaled_outcome": None if r.outcome is None else to_scale(r.experiment, r.outcome)}
                for r in inv.ledger.records]

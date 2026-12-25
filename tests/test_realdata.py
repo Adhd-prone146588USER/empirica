@@ -54,4 +54,4 @@ def test_label_fault_is_visible_only_to_the_audit(csv):
 def test_tampered_download_is_rejected(tmp_path):
     (tmp_path / "housing.csv").write_text("not the dataset")
     with pytest.raises(ValueError, match="unexpected hash"):
-        fetch(tmp_path)
+        fetch("housing", tmp_path)

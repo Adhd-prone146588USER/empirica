@@ -6,7 +6,14 @@ import pytest
 from empirica.experiments import EXPERIMENTS
 from empirica.hypotheses import Mechanism
 from empirica.inference import EvidenceConfig, EvidenceModel
-from empirica.planner import PlannerConfig, Policy, Verdict, affordable_sets, investigate
+from empirica.planner import (
+    PlannerConfig,
+    Policy,
+    Verdict,
+    affordable_sets,
+    investigate,
+    untested_rivals,
+)
 from empirica.twin import OUTCOMES
 
 MENU = {n: s.cost for n, s in EXPERIMENTS.items()}
@@ -54,7 +61,7 @@ def test_withheld_experiment_is_never_run_but_its_value_is_reported(toy_simulati
     audit = OUTCOMES.index("audit_labels")
     sims[5] = sims[0]
     sims[5, :, audit] += 0.8
-    sims[1] = sims[0] + 0.0
+    sims[1] = sims[0] + 0.0  # also identical to intrinsic, so three causes stay open
     menu = {n: c for n, c in MENU.items() if n != "audit_labels"}
 
     def execute(name):
@@ -129,3 +136,66 @@ def test_rejected_mechanisms_are_listed(toy_simulations):
 
 def test_affordable_sets_enumerates_exactly():
     assert set(affordable_sets({"a": 1, "b": 2, "c": 5}, 3)) == {("a",), ("b",), ("a", "b")}
+
+
+def _clue_and_proof():
+    """Two causes: a clue separates them by about 2.5 SD, an audit by far more."""
+    rng = np.random.default_rng(0)
+    sims = rng.normal(0, 0.05, (2, 200, len(OUTCOMES)))
+    sims[1, :, OUTCOMES.index("prune_suspect")] += 0.14
+    sims[1, :, OUTCOMES.index("audit_labels")] += 0.8
+    return EvidenceModel(sims, OUTCOMES, EvidenceConfig(unmodelled_prior=1e-9),
+                         (Mechanism.INTRINSIC, Mechanism.LABEL))
+
+
+@pytest.mark.parametrize(("threshold", "expected"), [
+    (np.inf, ["prune_suspect"]), (3.0, ["prune_suspect", "audit_labels"])])
+def test_no_support_while_a_decisive_test_is_untried(threshold, expected):
+    """Indirect evidence must not replace the test that would settle the matter."""
+    menu = {"prune_suspect": 1.5, "audit_labels": 6.0}
+    outcome = {"prune_suspect": 0.20, "audit_labels": 0.8}
+    c = investigate(_clue_and_proof(), {}, menu, outcome.__getitem__,
+                    PlannerConfig(budget=40, decisive_separation=threshold,
+                                  min_bayes_factor=1.0), Policy.CHEAPEST)
+    assert [s.experiment for s in c.steps] == expected
+    assert c.verdict is Verdict.SUPPORTED and c.leading is Mechanism.LABEL
+
+
+def test_withheld_decisive_test_blocks_support_and_is_named():
+    menu, outcome = {"prune_suspect": 1.5}, {"prune_suspect": 0.24}
+    c = investigate(_clue_and_proof(), {}, menu, outcome.__getitem__, PlannerConfig(budget=40),
+                    withheld=("audit_labels",))
+    assert c.verdict is Verdict.EXHAUSTED and c.leading is Mechanism.LABEL
+    assert c.missing_tests == {} or c.missing_tests[Mechanism.INTRINSIC] == ("audit_labels",)
+
+
+def test_untested_rivals_needs_a_decisive_test_to_exist(toy_simulations):
+    m = EvidenceModel(toy_simulations, OUTCOMES)
+    label = m.mechanisms.index(Mechanism.LABEL)
+    rivals = untested_rivals(m, {}, label, MENU, 3.0)
+    assert len(rivals) == 6 and all("audit_labels" in t for t in rivals.values())
+    assert untested_rivals(m, {"audit_labels": 0.8}, label, MENU, 3.0) == {}
+    assert untested_rivals(m, {}, label, MENU, 1e9) == {}
+
+
+def test_outcomes_no_cause_can_produce_are_flagged_not_named(toy_simulations):
+    m = EvidenceModel(toy_simulations, OUTCOMES)
+    odd = dict.fromkeys(MENU, 0.4)  # halfway: far from every prediction
+    c = investigate(m, {}, MENU, odd.__getitem__, PlannerConfig(budget=40))
+    assert c.verdict is Verdict.NO_FIT
+    assert max(p for k, p in c.adequacy.items() if k is not Mechanism.UNMODELLED) < 0.05
+
+
+def test_adequacy_is_calibrated_when_the_model_is_right(toy_simulations):
+    m = EvidenceModel(toy_simulations, OUTCOMES)
+    rng = np.random.default_rng(0)
+    cols = [m.index[n] for n in ("audit_labels", "remeasure", "refit_deploy")]
+    scale = m.scale[1][np.ix_(cols, cols)]
+    chol, nu = np.linalg.cholesky(scale), m.config.dof
+    hits = 0
+    for _ in range(2000):
+        z = chol @ rng.normal(size=3) * np.sqrt(nu / rng.chisquare(nu))
+        x = m.mean[1][cols] + z
+        seen = dict(zip(("audit_labels", "remeasure", "refit_deploy"), x, strict=True))
+        hits += m.adequacy(seen)[1] < 0.05
+    assert 0.035 < hits / 2000 < 0.065

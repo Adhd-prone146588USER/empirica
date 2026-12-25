@@ -8,7 +8,7 @@ import pytest
 from scipy.stats import ks_2samp
 
 import empirica
-from empirica.benchmark import SCENARIOS, CaseConfig
+from empirica.benchmark import SCENARIOS, CaseConfig, make_case
 from empirica.benchmark.generator import (
     Environment,
     ExperimentUnavailable,
@@ -19,7 +19,8 @@ from empirica.hypotheses import Mechanism
 
 SRC = Path(empirica.__file__).parent
 ENGINE = ("types", "learner", "discovery", "hypotheses", "experiments", "twin", "inference",
-          "planner", "investigation", "repair", "ledger")
+          "planner", "investigation", "repair", "ledger", "tabular", "metrics", "monitoring",
+          "timeseries", "torch_models")
 BY_NAME = {s.name: s for s in SCENARIOS}
 
 
@@ -113,3 +114,26 @@ def test_covariate_fault_thins_the_slice_in_training_only(small_case):
     env, truth = small_case("covariate")
     train, deploy = (truth.where.mask(x).mean() for x in (env.data.x_train, env.data.x_deploy))
     assert train < 0.3 * deploy
+
+
+def test_blinded_faults_keep_their_contract():
+    """The independently designed track: deterministic, and its twin faults are exact twins."""
+    from empirica.benchmark.independent import INDEPENDENT_SCENARIOS, IndependentWorld
+
+    config = CaseConfig(n_train=800, n_search=300, n_experiment=600, n_verify=300, n_final=500)
+    names = {s.name for s in INDEPENDENT_SCENARIOS}
+    assert {"label_systematic__no_audit", "missing__no_remeasure"} <= names
+
+    def case(name):
+        s = BY_NAME[name]
+        return make_case(s, 11, config, IndependentWorld(s, 11))
+
+    for a, b in (("label_systematic", "concept_reverse"), ("missing", "concept_decouple")):
+        for left, right in zip(_arrays(case(a)[0]), _arrays(case(b)[0]), strict=True):
+            np.testing.assert_array_equal(left, right)
+    env, truth = case("label_systematic")
+    other, _ = case("concept_reverse")
+    rows = np.flatnonzero(truth.where.mask(env.data.x_train))
+    wrong, fine = ((e.audit_training_labels(rows) != e.data.y_train[rows]).mean()
+                   for e in (env, other))
+    assert wrong > 0.2 > fine

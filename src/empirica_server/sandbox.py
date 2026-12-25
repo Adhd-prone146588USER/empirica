@@ -49,9 +49,14 @@ def _limits(memory_mb: int, cpu_seconds: int) -> Callable[[], None]:
 
 
 def _environment(directory: Path) -> dict[str, str]:
-    keep = {k: os.environ[k] for k in ("PATH", "PYTHONPATH", "LANG", "LC_ALL", "VIRTUAL_ENV")
+    keep = {k: os.environ[k] for k in ("PATH", "LANG", "LC_ALL", "VIRTUAL_ENV")
             if k in os.environ}
-    return {**keep, "HOME": str(directory), "TMPDIR": str(directory), "OMP_NUM_THREADS": "1",
+    # The child runs in another directory, so it is told where this very copy of the code lives.
+    code = [str(Path(__file__).resolve().parents[1])]
+    code += [str(Path(p).resolve()) for p in os.environ.get("PYTHONPATH", "").split(os.pathsep)
+             if p]
+    return {**keep, "PYTHONPATH": os.pathsep.join(code), "HOME": str(directory),
+            "TMPDIR": str(directory), "OMP_NUM_THREADS": "1",
             "OPENBLAS_NUM_THREADS": "1", "MKL_NUM_THREADS": "1", "PYTHONDONTWRITEBYTECODE": "1"}
 
 
@@ -139,9 +144,9 @@ def _main(task: str, directory: Path, descriptor: int) -> None:
 
     # Imported here so that a broken install is reported as a task error.
     try:
-        from empirica.experiments import EmptySliceError
+        from empirica.experiments import EmptySliceError, MeasurementRejected
         from empirica.tabular import DataError
-        from empirica_server.tasks import TASKS, MeasurementRejected
+        from empirica_server.tasks import TASKS
 
         params = json.loads((directory / "params.json").read_text())
         out = directory / "out"

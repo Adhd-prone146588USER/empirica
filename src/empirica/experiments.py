@@ -26,6 +26,14 @@ class MeasurementRequired(Exception):
         self.experiment, self.rows, self.count = experiment, rows, count
 
 
+class MeasurementRejected(Exception):
+    """Raised by a site when supplied measurements cannot be used and must be supplied again."""
+
+    def __init__(self, experiment: str, message: str) -> None:
+        super().__init__(message)
+        self.experiment = experiment
+
+
 class Kind(StrEnum):
     ERROR_REDUCTION = "error_reduction"
     RATE = "rate"

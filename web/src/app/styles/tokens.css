@@ -1,0 +1,105 @@
+/* Engineering-pad green, blue-black ink. Series colours were checked for colour-vision
+   deficiency against both sheet colours; see README. */
+:root {
+  color-scheme: light;
+  --desk: #e6ece7;
+  --sheet: #fbfcfa;
+  --tint: #f0f4f0;
+  --ink: #15222b;
+  --ink-2: #4b5b61;
+  --rule: #cdd8cf;
+  --rule-strong: #7d9285;
+  --grid: #e1e8e2;
+  --margin-rule: #9db8a6;
+  --action: #1b4f9c;
+  --action-ink: #ffffff;
+  --action-tint: #e6edf7;
+  --good: #0b6635;
+  --good-tint: #e6f2ea;
+  --waiting: #7d4a00;
+  --waiting-tint: #fbf1dd;
+  --bad: #b3261e;
+  --bad-tint: #fbeae8;
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  --series-5: #ee7fac;
+  --series-6: #008a17;
+  --series-7: #6a4ce2;
+  --series-none: #6c7a80;
+
+  --text: var(--font-text), "Segoe UI", system-ui, sans-serif;
+  --title: var(--font-title), "STIX Two Text", "Times New Roman", serif;
+  --mono: var(--font-mono), ui-monospace, Menlo, Consolas, monospace;
+
+  --step-0: 0.8125rem;
+  --step-1: 0.9375rem;
+  --step-2: 1.0625rem;
+  --step-3: 1.3125rem;
+  --step-4: 1.75rem;
+  --step-5: 2.25rem;
+  --margin-width: 13.5rem;
+  --gap: 1.75rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --desk: #0f1714;
+    --sheet: #18231f;
+    --tint: #1f2c27;
+    --ink: #e4ebe5;
+    --ink-2: #a6b5ac;
+    --rule: #2f3e38;
+    --rule-strong: #6d8478;
+    --grid: #26342e;
+    --margin-rule: #44604f;
+    --action: #8cb8f5;
+    --action-ink: #0d1a2c;
+    --action-tint: #1f2f42;
+    --good: #66c98b;
+    --good-tint: #1a3125;
+    --waiting: #e6b450;
+    --waiting-tint: #332a17;
+    --bad: #f39189;
+    --bad-tint: #3a2220;
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --series-4: #d28e05;
+    --series-5: #e24d8b;
+    --series-6: #0aac23;
+    --series-7: #9887ef;
+    --series-none: #93a29b;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --desk: #0f1714;
+  --sheet: #18231f;
+  --tint: #1f2c27;
+  --ink: #e4ebe5;
+  --ink-2: #a6b5ac;
+  --rule: #2f3e38;
+  --rule-strong: #6d8478;
+  --grid: #26342e;
+  --margin-rule: #44604f;
+  --action: #8cb8f5;
+  --action-ink: #0d1a2c;
+  --action-tint: #1f2f42;
+  --good: #66c98b;
+  --good-tint: #1a3125;
+  --waiting: #e6b450;
+  --waiting-tint: #332a17;
+  --bad: #f39189;
+  --bad-tint: #3a2220;
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
+  --series-6: #0aac23;
+  --series-7: #9887ef;
+  --series-none: #93a29b;
+}

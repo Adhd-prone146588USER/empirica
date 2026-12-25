@@ -7,3 +7,9 @@ artifacts/
 *.egg-info/
 build/
 dist/
+node_modules/
+.next/
+test-results/
+playwright-report/
+*.tsbuildinfo
+.env

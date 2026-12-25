@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     job_max_attempts: int = 2
     job_lease_seconds: int = 60
     engine_workers: int = 1
+    engine_twins: int = 16  # simulated worlds kept per cause
+    engine_candidates: int = 64  # simulated worlds drawn per cause
     worker_poll_seconds: float = 1.0
 
     @model_validator(mode="after")

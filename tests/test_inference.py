@@ -111,6 +111,15 @@ def test_information_gain_properties(toy_simulations):
     assert audit > 0.4 and placebo < audit / 5 and both > audit and none == 0.0
 
 
+def test_prior_weights_shift_belief_and_are_validated(toy_simulations):
+    weights = np.ones(7)
+    weights[1] = 5
+    p = np.exp(EvidenceModel(toy_simulations, OUTCOMES, prior=weights).log_posterior({}))
+    assert p[1] == pytest.approx(5 * p[0]) and p.sum() == pytest.approx(1)
+    with pytest.raises(ValueError, match="positive weight"):
+        EvidenceModel(toy_simulations, OUTCOMES, prior=np.zeros(7))
+
+
 def test_bad_simulation_shapes_are_rejected():
     with pytest.raises(ValueError):
         EvidenceModel(np.zeros((7, 10, 3)), OUTCOMES)

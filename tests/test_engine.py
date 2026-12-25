@@ -6,22 +6,41 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from empirica.experiments import EXPERIMENTS, EmptySliceError, Workbench
-from empirica.hypotheses import HYPOTHESES, MODELLED, Effect, Mechanism
-from empirica.investigation import EngineConfig, run_investigation, summarise
-from empirica.learner import ConstantModel, LearnerConfig, fit
+from empirica.experiments import (
+    EXPERIMENTS,
+    EmptySliceError,
+    MeasurementRequired,
+    Workbench,
+)
+from empirica.hypotheses import HYPOTHESES, MODELLED, Compound, Effect, Mechanism
+from empirica.investigation import Checkpoint, EngineConfig, run_investigation, summarise
+from empirica.learner import (
+    FAMILIES,
+    ConstantModel,
+    LearnerConfig,
+    available_families,
+    errors,
+    fit,
+    learner_from_dict,
+)
 from empirica.ledger import verify_ledger
 from empirica.planner import Conclusion, PlannerConfig, Verdict
 from empirica.repair import (
+    REPAIRS,
+    REPAIRS_FOR,
     Decision,
     Predictor,
     RepairContext,
+    RepairEstimate,
+    VerifierConfig,
     baseline,
+    estimate_repairs,
     expected_calibration_error,
     propose_repair,
+    relevant_repairs,
     verify_repair,
 )
-from empirica.twin import OUTCOMES, simulate_outcomes
+from empirica.twin import OUTCOMES, compound_candidates, simulate_outcomes
 from empirica.types import Condition, SiteData, Slice
 
 LEARNER = LearnerConfig()
@@ -121,7 +140,7 @@ def test_every_step_is_recorded_with_provenance(finished):
         for key in ("experiment_id", "investigation_id", "intervention", "control",
                     "dataset_version", "code_version", "seed", "interpretation"):
             assert r[key] not in (None, "")
-        assert set(r["hypothesis_status"].values()) <= {"supported", "rejected", "unresolved"}
+        assert set(r["hypothesis_status"].values()) <= {"favoured", "rejected", "unresolved"}
         assert sum(r["posterior_after"].values()) == pytest.approx(1)
     bought = {"audit_labels", "remeasure", "acquire_train"}
     assert set(env.usage) == bought & {r["experiment"] for r in lines}
@@ -185,15 +204,37 @@ def _conclude(verdict, *credible):
     return Conclusion(verdict, post, credible, (), (), 0.0, 0.0)
 
 
-def test_repair_proposal_follows_the_diagnosis():
+def _ranking(*names):
+    return [RepairEstimate(n, 0.2 - 0.01 * k, 0.1 - 0.01 * k, 0.0) for k, n in enumerate(names)]
+
+
+def test_repairs_follow_the_diagnosis():
     s, u = Verdict.SUPPORTED, Verdict.EXHAUSTED
-    assert propose_repair(_conclude(s, Mechanism.SHORTCUT)) == "drop_suspect_feature"
-    assert propose_repair(_conclude(s, Mechanism.INTRINSIC)) is None
-    assert propose_repair(_conclude(Verdict.UNMODELLED, Mechanism.UNMODELLED)) is None
-    # Cause unresolved, but both candidates call for the same action.
-    assert propose_repair(_conclude(u, Mechanism.LABEL, Mechanism.CONCEPT)) \
-        == "use_deployment_slice"
-    assert propose_repair(_conclude(u, Mechanism.LABEL, Mechanism.SHORTCUT)) is None
+    everything = _ranking("raise_capacity", "drop_suspect_feature", "use_deployment_slice")
+    assert propose_repair(_conclude(s, Mechanism.SHORTCUT), everything) == "drop_suspect_feature"
+    assert propose_repair(_conclude(s, Mechanism.INTRINSIC), everything) is None
+    assert propose_repair(_conclude(s, Mechanism.MISSING), everything) is None
+    # Cause unresolved: any repair that addresses a credible cause is a candidate.
+    both = relevant_repairs(_conclude(u, Mechanism.LABEL, Mechanism.CONCEPT))
+    assert set(both) == {"use_deployment_slice", "prune_suspect_labels"}
+    # Nothing fits: the diagnosis gives no guidance, so nothing is excluded.
+    assert set(relevant_repairs(_conclude(Verdict.NO_FIT, Mechanism.LABEL))) == set(REPAIRS)
+    compound = _conclude(s, Compound.of(Mechanism.SHORTCUT, Mechanism.UNDERFIT))
+    assert {"raise_capacity", "drop_suspect_feature"} <= set(relevant_repairs(compound))
+    harmful = [RepairEstimate("drop_suspect_feature", 0.1, 0.05, 0.2)]
+    assert propose_repair(_conclude(s, Mechanism.SHORTCUT), harmful) is None
+
+
+def test_every_mechanism_and_repair_is_documented():
+    assert set(REPAIRS_FOR) == set(Mechanism)
+    assert {n for names in REPAIRS_FOR.values() for n in names} == set(REPAIRS)
+
+
+def test_repair_estimates_favour_the_right_fix(small_case):
+    env, truth = small_case("label_systematic", config=None)
+    ctx = RepairContext(env.data, truth.where, LEARNER, 0)
+    ranked = estimate_repairs(ctx, ("use_deployment_slice", "raise_capacity", "upweight_slice"))
+    assert ranked[0].repair == "use_deployment_slice" and ranked[0].score > 0.05
 
 
 class _Scripted:
@@ -237,6 +278,18 @@ def test_verifier_rarely_accepts_a_useless_repair():
     assert accepted <= 20  # nominal one-sided level is 5%, i.e. about 10
 
 
+def test_testing_more_repairs_raises_the_bar():
+    rng = np.random.default_rng(0)
+    x, y = rng.normal(size=(1500, 3)), rng.integers(0, 2, 1500)
+    where = Slice((Condition(0, ">", 0.8),))
+    inside = where.mask(x)
+    a, b = (Predictor(_Scripted(y, inside, e, 0.05, 1), (0, 1, 2)) for e in (0.40, 0.34))
+    one, many = (verify_repair("r", a, b, x, y, where, VerifierConfig(tested=k)) for k in (1, 20))
+    assert many.target.high > one.target.high
+    with pytest.raises(ValueError, match="at least 1"):
+        verify_repair("r", a, b, x, y, where, VerifierConfig(tested=0))
+
+
 def test_calibration_error_of_perfect_and_broken_forecasts():
     rng = np.random.default_rng(0)
     p = rng.random(50_000)
@@ -248,7 +301,7 @@ def test_calibration_error_of_perfect_and_broken_forecasts():
 
 def test_baseline_uses_all_columns(small_case):
     env, truth = small_case("none")
-    assert baseline(RepairContext(env, truth.where, LEARNER, 0)).columns == tuple(range(8))
+    assert baseline(RepairContext(env.data, truth.where, LEARNER, 0)).columns == tuple(range(8))
 
 
 def test_site_data_rejects_inconsistent_shapes():
@@ -273,6 +326,101 @@ def test_twins_whose_fault_empties_the_slice_are_discarded(monkeypatch, small_ca
     kw = {"candidates": 9, "seed": 0, "mechanisms": (Mechanism.MISSING,)}
     sims = simulate_outcomes(env, truth.where, LEARNER, worlds=4, **kw)
     assert np.isfinite(sims).all()
+    calls.clear()
     with pytest.raises(EmptySliceError, match="only 6 of 9"):
-        calls.clear()
         simulate_outcomes(env, truth.where, LEARNER, worlds=8, **kw)
+
+
+def test_compound_twins_show_both_signatures(small_case):
+    env, truth = small_case("covariate+missing")
+    pair = Compound.of(Mechanism.LABEL, Mechanism.MISSING)
+    sims = simulate_outcomes(env, truth.where, LEARNER, worlds=6, candidates=12, seed=0,
+                             mechanisms=(Mechanism.LABEL, Mechanism.MISSING, pair))
+    audit, remeasure = OUTCOMES.index("audit_labels"), OUTCOMES.index("remeasure")
+    mean = sims.mean(axis=1)
+    assert mean[0, audit] > 0.4 > mean[0, remeasure]
+    assert mean[1, remeasure] > 0.4 > mean[1, audit]
+    assert min(mean[2, audit], mean[2, remeasure]) > 0.4
+
+
+def test_compound_candidates_build_on_the_best_partial_explanation():
+    pairs = compound_candidates([Mechanism.INTRINSIC, Mechanism.LABEL, Mechanism.SHORTCUT,
+                                 Mechanism.MISSING])
+    assert len(pairs) == 2 and all(Mechanism.LABEL in p.parts for p in pairs)
+    assert compound_candidates([Mechanism.INTRINSIC]) == ()
+    with pytest.raises(ValueError, match="two different"):
+        Compound((Mechanism.LABEL, Mechanism.LABEL))
+
+
+def test_results_do_not_depend_on_worker_count(small_case):
+    env, truth = small_case("shortcut")
+    kw = {"worlds": 4, "candidates": 6, "seed": 2,
+          "mechanisms": (Mechanism.LABEL, Mechanism.SHORTCUT)}
+    one, two = (simulate_outcomes(env, truth.where, LEARNER, workers=w, **kw) for w in (1, 2))
+    np.testing.assert_array_equal(one, two)
+
+
+# --- waiting for people --------------------------------------------------------------------
+
+def test_investigation_pauses_for_a_measurement_and_resumes_identically(small_case):
+    env, truth = small_case("missing")
+    straight = run_investigation(env, truth.where, FAST)
+    assert "remeasure" in [r.experiment for r in straight.ledger.records]
+
+    class Slow:
+        """A site whose re-measurement takes days: the first request is only noted."""
+
+        def __init__(self, inner):
+            self.inner, self.data, self.ready = inner, inner.data, False
+
+        def audit_training_labels(self, rows):
+            return self.inner.audit_training_labels(rows)
+
+        def acquire_training(self, where, n):
+            return self.inner.acquire_training(where, n)
+
+        def remeasure_deployment(self, rows):
+            if not self.ready:
+                raise MeasurementRequired("remeasure", tuple(rows), len(rows))
+            return self.inner.remeasure_deployment(rows)
+
+    site, saved = Slow(small_case("missing")[0]), []
+    with pytest.raises(MeasurementRequired) as pause:
+        run_investigation(site, truth.where, FAST, save=lambda c: saved.append(c.dumps()))
+    assert pause.value.count == 60
+    site.ready = True
+    state = Checkpoint.loads(saved[-1])
+    assert not state.failures
+    resumed = run_investigation(site, truth.where, FAST, checkpoint=state)
+    assert resumed.ledger.head == straight.ledger.head
+    assert resumed.conclusion.posterior == straight.conclusion.posterior
+
+
+# --- learners ------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("family", sorted(FAMILIES))
+def test_every_family_learns_is_deterministic_and_grows(family):
+    if not available_families()[family]:
+        pytest.skip("optional dependency is not installed")
+    rng = np.random.default_rng(0)
+    x = rng.normal(size=(1200, 5))
+    y = (x[:, 0] + 0.5 * x[:, 1] + 0.3 * rng.normal(size=1200) > 0).astype(np.int64)
+    learner = learner_from_dict({"family": family})
+    a, b = (fit(learner, x[:800], y[:800]).predict_proba(x[800:]) for _ in range(2))
+    np.testing.assert_array_equal(a, b)
+    assert errors(fit(learner, x[:800], y[:800]), x[800:], y[800:]).mean() < 0.2
+    assert learner.high_capacity() != learner and len(learner.variants()) == 3
+    assert learner_from_dict(learner.to_dict()) == learner
+
+
+@pytest.mark.parametrize(("payload", "message"), [
+    ({"family": "pickle"}, "unknown model family"),
+    ({"family": "gradient_boosting", "__class__": 1}, "unknown settings"),
+    ({"family": "gradient_boosting", "max_iter": 10**9}, "between"),
+    ({"family": "gradient_boosting", "max_iter": 1.5}, "whole number"),
+    ({"family": "gradient_boosting", "max_iter": "50"}, "must be a number"),
+    ({"family": "gradient_boosting", "max_iter": True}, "must be a number"),
+    ({"family": "logistic_regression", "c": float("nan")}, "between")])
+def test_untrusted_recipes_are_rejected(payload, message):
+    with pytest.raises(ValueError, match=message):
+        learner_from_dict(payload)
