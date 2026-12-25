@@ -61,4 +61,10 @@ standard deviations, adequacy level 0.05, observation weight 0.25, "none of the 
 
 ## Deviations after freezing
 
-None so far.
+- **Engine code changed after freezing, before any adult, synthetic or few-label case was
+  collected** (36 of 78 independent cases were done). An outside review found that the repair
+  verifier built an empty audit group for a yes/no column that is mostly 1. Empty groups are now
+  avoided. The same commit adds a pre-screen for data wider than 60 features and stricter reading of
+  CSV files, neither of which the benchmark uses. On all 15 test populations, old and new code gave
+  the same slices; audit groups were identical on the independent and synthetic tracks and differed
+  in one group on adult. Diagnosis code did not change.

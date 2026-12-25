@@ -47,6 +47,22 @@ Self-registration is off in production unless `EMPIRICA_ALLOW_SIGNUP=true`.
 machines need a shared store: set `EMPIRICA_STORAGE=s3` with `EMPIRICA_S3_BUCKET` and, for
 S3-compatible servers, `EMPIRICA_S3_ENDPOINT`. The worker then needs a route to that store.
 
+## Without Docker
+
+`deploy/systemd/` has units for the three processes. This is the path that was run end to end for
+the release, apart from systemd itself.
+
+```bash
+python3 -m venv /opt/empirica/venv && /opt/empirica/venv/bin/pip install ".[server]"
+cd web && npm ci && EMPIRICA_API_URL=http://127.0.0.1:8000 npm run build
+mkdir -p /opt/empirica/web && cp -r .next/standalone/. /opt/empirica/web/
+cp -r .next/static /opt/empirica/web/.next/
+```
+
+Put the settings below in `/etc/empirica.env` (readable by root only), create the `empirica` user, a
+PostgreSQL database and `/var/lib/empirica`, install the units, and put any HTTPS proxy in front of
+port 3000.
+
 ## Settings
 
 Environment variables, each prefixed with `EMPIRICA_`.
@@ -61,8 +77,9 @@ Environment variables, each prefixed with `EMPIRICA_`.
 | `METRICS_TOKEN` | empty | Bearer token for `/metrics` |
 | `MAX_UPLOAD_MB`, `MAX_ROWS`, `MAX_COLUMNS` | 50, 200000, 200 | Per file |
 | `MAX_STORAGE_MB_PER_USER`, `MAX_ACTIVE_JOBS_PER_USER` | 1024, 4 | Per account |
-| `JOB_TIMEOUT_SECONDS`, `JOB_MEMORY_MB` | 3600, 4096 | Per job; memory is per process |
+| `JOB_TIMEOUT_SECONDS`, `JOB_MEMORY_MB` | 3600, 4096 | Per job, shared by its processes |
 | `ENGINE_WORKERS` | 1 | Processes used by one investigation |
+| `TRUSTED_PROXIES` | `127.0.0.1` | Whose `X-Forwarded-For` header is believed |
 
 ## Watching it
 
@@ -90,7 +107,7 @@ deploy/restore.sh /srv/backups/20260101T000000Z     # into an empty installation
 ```
 
 A backup is the database plus the stored files, with checksums. The database is copied first. Files
-are never modified after they are written, so everything it refers to is present. Backups contain
+never change after they are written, and the worker, which removes unused ones, is paused meanwhile. Backups contain
 user data, password hashes and session hashes: encrypt them and restrict access. To run it daily, add
 the first line to cron. Try a restore before you need one.
 
