@@ -1,20 +1,23 @@
 {
   "config": {
     "seeds": [
-      100,
-      101,
-      102
+      930,
+      931,
+      932,
+      933,
+      934
     ],
     "worlds": 16,
     "candidates": 64,
     "oracle_slice": false,
-    "real_data": null,
+    "track": "adult",
+    "data_path": "cache/adult.csv",
     "case": {
       "n_train": 4000,
       "n_search": 2000,
       "n_experiment": 2500,
       "n_verify": 2500,
-      "n_final": 8000
+      "n_final": 4500
     },
     "learner": {
       "max_iter": 50,
@@ -29,10 +32,11 @@
       "max_support": 0.4,
       "max_candidates": 3,
       "max_overlap": 0.5,
-      "alpha": 0.05
+      "alpha": 0.05,
+      "max_features": 60
     }
   },
-  "code_version": "8d91aedb0a6c45650fb17aba4f261eaa9a31bf03708037f863aa061d5f9e910a",
+  "code_version": "0ab52ab6926e36944a39aa67fab12bf51e29453f55769d1d84235b615646c076",
   "outcomes": [
     "obs_deploy_error",
     "obs_log_mass_ratio",
@@ -52,15 +56,11 @@
     "intrinsic",
     "label_random",
     "label_systematic",
-    "covariate",
     "missing",
     "shortcut",
     "concept_reverse",
     "concept_decouple",
-    "underfit",
     "train_feature_corruption",
-    "deploy_label_error",
-    "label_random+shortcut",
-    "covariate+missing"
+    "deploy_label_error"
   ]
 }

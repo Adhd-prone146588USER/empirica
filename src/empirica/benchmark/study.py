@@ -120,6 +120,20 @@ def second_stage_pairs(visible: dict[str, Any], base: Scenario) -> tuple[Compoun
 
 def collect_case(scenario: Scenario, seed: int, config: StudyConfig) -> dict[str, Any]:
     """Everything about one case, split into ``visible`` and ``sealed`` parts."""
+    from empirica.benchmark.independent import EmptyRegionError
+
+    try:
+        return _collect_case(scenario, seed, config)
+    except EmptyRegionError as exc:
+        # The slice holds only values written by the fault, so new rows cannot be collected in it.
+        # Counted with the cases in which no slice was found.
+        case_id = digest({"s": scenario.name, "seed": seed})[:12]
+        return {"visible": {"case_id": case_id, "seed": seed, "findings": [], "slice": None,
+                            "uncollected": str(exc), "seconds": 0.0, "peak_rss_mb": 0.0},
+                "sealed": {"case_id": case_id, "scenario": scenario.name, "overlaps": []}}
+
+
+def _collect_case(scenario: Scenario, seed: int, config: StudyConfig) -> dict[str, Any]:
     start = time.perf_counter()
     with threadpool_limits(1):
         world = make_world(scenario, seed, config)

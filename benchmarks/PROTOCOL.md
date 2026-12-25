@@ -68,3 +68,7 @@ standard deviations, adequacy level 0.05, observation weight 0.25, "none of the 
   CSV files, neither of which the benchmark uses. On all 15 test populations, old and new code gave
   the same slices; audit groups were identical on the independent and synthetic tracks and differed
   in one group on adult. Diagnosis code did not change.
+- **Few-label study, after 5 of 26 cases:** collection stopped because a discovered slice contained
+  only values that the fault itself had written, so the benchmark could not draw new training rows
+  there. Such a case is now recorded and counted with those in which no slice was found. Benchmark
+  code only.

@@ -1,4 +1,4 @@
-# EMPIRICA Research Charter (v0.2)
+# EMPIRICA Research Charter (v1)
 
 ## Thesis
 
@@ -15,7 +15,7 @@ them, and stop with a justified answer or an explicit "cannot tell".
 |---|---|
 | Observed correlation | Passive summaries; discounted, and never sufficient for support |
 | Candidate explanation | A mechanism with posterior probability between the thresholds |
-| Experimentally supported mechanism | Posterior ≥ 0.90 **and** interventions alone favour it at least 10:1 over every rival |
+| Experimentally supported mechanism | Posterior ≥ 0.90 **and** interventions alone favour it at least 10:1 over every rival **and** its predictions fit **and** no untried experiment could still separate it from a rival |
 | Verified intervention | A repair accepted by the verifier on untouched data |
 | Unresolved uncertainty | A credible set, the reason for stopping, and what would settle it |
 
@@ -40,7 +40,8 @@ Each is tested in the [technical report](TECHNICAL_REPORT.md), including where t
 - Includes negative controls, pairs that are (nearly) equivalent without one measurement, compound faults, an unlisted fault, and a
   known blind spot.
 - Fault shapes in the generator differ from those in the engine's simulator. A second track installs
-  faults in real rows.
+  faults in real rows. A third uses populations and faults written by an author who had not seen how
+  the engine simulates or tests them.
 - A cause that cannot be identified must be *declined* to earn credit, even if a guess would be
   right.
 

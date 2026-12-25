@@ -1,22 +1,24 @@
 {
   "config": {
     "seeds": [
-      600,
-      601,
-      602,
-      603,
-      604
+      920,
+      921,
+      922,
+      923,
+      924,
+      925
     ],
     "worlds": 16,
     "candidates": 64,
     "oracle_slice": false,
-    "real_data": "cache/housing.csv",
+    "track": "independent",
+    "data_path": null,
     "case": {
       "n_train": 4000,
       "n_search": 2000,
       "n_experiment": 2500,
       "n_verify": 2500,
-      "n_final": 4500
+      "n_final": 8000
     },
     "learner": {
       "max_iter": 50,
@@ -34,7 +36,7 @@
       "alpha": 0.05
     }
   },
-  "code_version": "739857e28e651379f99aee52c51a104e2f5757dd547e853cc56d8c6be0976753",
+  "code_version": "bc686cb0cc31fd86b1fd57a32b45cab7ecfe3669dd7cd2e4de0eeff21e36b523",
   "outcomes": [
     "obs_deploy_error",
     "obs_log_mass_ratio",
@@ -54,11 +56,14 @@
     "intrinsic",
     "label_random",
     "label_systematic",
+    "covariate",
     "missing",
     "shortcut",
     "concept_reverse",
     "concept_decouple",
+    "underfit",
     "train_feature_corruption",
-    "deploy_label_error"
+    "label_random+shortcut",
+    "covariate+missing"
   ]
 }

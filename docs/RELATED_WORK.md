@@ -106,7 +106,8 @@ weak evidence of absence, so it should be read as "we found no prior system", no
 ## What remains open
 
 - No accepted benchmark exists for *causal* diagnosis of tabular model failures. Ours is a proposal
-  and is written by the authors of the method it tests.
+  and was mostly written by the author of the method it tests. In v1 one track was designed
+  separately (see the protocol).
 - We ran none of the systems above. Comparisons in the technical report are against reimplemented
   baselines and must not be read as results about those tools.
 

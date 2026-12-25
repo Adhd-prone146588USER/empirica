@@ -28,7 +28,7 @@ export function Verdict({ d, c, root }: { d: InvestigationDetail; c: Conclusion;
                 <li>the simulations resemble this dataset closely enough;</li>
                 <li>any measurement you supplied is right.</li>
               </ul>
-              <p className="quiet-text">It is evidence for one explanation over the others, not proof.</p>
+              <p>It is evidence for one explanation over the others, not proof. In our tests with faults planted in real census records, 13 of 24 named causes were wrong or not justified. With generated data it was 1 of 56. Check the cause at its source before acting on it.</p>
             </div>
             <div className="stack">
               <h3>What to do</h3>

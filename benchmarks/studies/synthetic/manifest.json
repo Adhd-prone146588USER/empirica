@@ -1,19 +1,16 @@
 {
   "config": {
     "seeds": [
-      500,
-      501,
-      502,
-      503,
-      504,
-      505,
-      506,
-      507
+      910,
+      911,
+      912,
+      913
     ],
     "worlds": 16,
     "candidates": 64,
     "oracle_slice": false,
-    "real_data": null,
+    "track": "synthetic",
+    "data_path": null,
     "case": {
       "n_train": 4000,
       "n_search": 2000,
@@ -34,10 +31,11 @@
       "max_support": 0.4,
       "max_candidates": 3,
       "max_overlap": 0.5,
-      "alpha": 0.05
+      "alpha": 0.05,
+      "max_features": 60
     }
   },
-  "code_version": "d19536d6489edc1251dd092f640c110c9f0d62dc2f71815a5a8beb270ee6fe71",
+  "code_version": "0ab52ab6926e36944a39aa67fab12bf51e29453f55769d1d84235b615646c076",
   "outcomes": [
     "obs_deploy_error",
     "obs_log_mass_ratio",

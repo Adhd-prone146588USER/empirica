@@ -59,6 +59,10 @@ def _rank(reference: FloatArray, values: FloatArray) -> FloatArray:
     return np.asarray((low + high) / (2.0 * len(reference)))
 
 
+class EmptyRegionError(ValueError):
+    """Clean data cannot fall in this region; it exists only because of the fault."""
+
+
 class IndependentWorld:
     """Hidden population with the same interface as ``generator.World``."""
 
@@ -268,7 +272,7 @@ class IndependentWorld:
                 found += len(pool[-1])
                 if found >= n:
                     return np.asarray(np.vstack(pool)[:n])
-            raise ValueError("the requested slice is almost empty in this population")
+            raise EmptyRegionError("the requested slice is almost empty in this population")
         if not training:
             return self.covariates(rng, n)
         x = self.covariates(rng, 2 * n)

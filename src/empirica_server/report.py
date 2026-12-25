@@ -40,7 +40,10 @@ def markdown_report(i: InvestigationDetail, model: Model | None, training: Datas
         out += [f"**Cause:** {words(c['leading'])}. {c['claim']}", ""]
         out += [f"- Upstream: {a}" for a in c["advice"]]
         out += ["", "This conclusion is conditional on the listed hypotheses and on simulations "
-                    "of this dataset. It is not proof.", ""]
+                    "of this dataset. It is not proof.", "",
+                "In tests with faults planted in real census records, 13 of 24 named causes were "
+                "wrong or not justified; with generated data it was 1 of 56. Check the cause at "
+                "its source before acting on it.", ""]
     else:
         names = [words(k["cause"]) for k in c["causes"] if k["credible"]]
         out += [f"**Still possible:** {', '.join(names)}.", ""]
