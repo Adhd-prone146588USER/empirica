@@ -8,6 +8,19 @@ import os
 from pathlib import Path
 
 from empirica import __version__
+from empirica.benchmark.generator import CaseConfig
+
+
+def _plenty() -> CaseConfig:
+    return CaseConfig()
+
+
+def _scarce() -> CaseConfig:
+    """A quarter of the labelled deployment data."""
+    return CaseConfig(n_search=500, n_experiment=625, n_verify=625)
+
+
+CASES = {"plenty": _plenty, "scarce": _scarce}
 
 
 def _seeds(text: str) -> tuple[int, ...]:
@@ -24,6 +37,7 @@ def _investigate(a: argparse.Namespace) -> None:
         REPAIRS,
         RepairContext,
         baseline,
+        estimate_repairs,
         propose_repair,
         verify_repair,
     )
@@ -43,31 +57,40 @@ def _investigate(a: argparse.Namespace) -> None:
           f"(excess error {confirmed[0].confirm_lift:+.3f}, "
           f"adjusted p = {confirmed[0].p_adjusted:.2g})\nSimulating twins ...", flush=True)
     inv = run_investigation(env, where, config, withheld=scenario.withheld,
-                            ledger_path=a.ledger)
+                            ledger_path=a.ledger, workers=a.workers)
     for r in inv.ledger.records:
         print(f"  [{r.sequence}] {r.interpretation}")
     print(summarise(inv))
     print(f"Ledger: {a.ledger} (head {inv.ledger.head[:16]})")
-    name = propose_repair(inv.conclusion)
+    ctx = RepairContext(d, where, config.learner, inv.suspect_feature)
+    estimates = estimate_repairs(ctx)
+    name = propose_repair(inv.conclusion, estimates)
     if name is None:
-        print("Repair: none proposed for this conclusion.")
+        print("Repair: none is both relevant to the conclusion and estimated to help.")
         return
-    ctx = RepairContext(env, where, config.learner, inv.suspect_feature)
-    report = verify_repair(name, baseline(ctx), REPAIRS[name](ctx), *env.verification, where)
+    report = verify_repair(name, baseline(ctx), REPAIRS[name].build(ctx), *env.verification,
+                           where)
     print(f"Repair {name}: {report.decision}. Slice error {report.target.error_before:.3f} -> "
           f"{report.target.error_after:.3f}; {'; '.join(report.reasons)}")
 
 
 def _collect(a: argparse.Namespace) -> None:
-    from empirica.benchmark.realdata import REAL_CASE, REAL_SCENARIOS, fetch
+    from empirica.benchmark.realdata import DATASETS, REAL_CASE, REAL_SCENARIOS, fetch
     from empirica.benchmark.study import BASE_SCENARIOS, StudyConfig, run_study
 
-    if a.real:
-        path = fetch(Path(a.cache))
-        config = StudyConfig(seeds=a.seeds, real_data=str(path), case=REAL_CASE)
+    case = CASES[a.labels]()
+    scenarios = BASE_SCENARIOS
+    path = None
+    if a.track in DATASETS:
+        path = str(fetch(a.track, Path(a.cache)))
+        case = REAL_CASE
         scenarios = tuple(s for s in REAL_SCENARIOS if not s.withheld)
-    else:
-        config, scenarios = StudyConfig(seeds=a.seeds, oracle_slice=a.oracle_slice), BASE_SCENARIOS
+    elif a.track == "independent":
+        from empirica.benchmark.independent import INDEPENDENT_SCENARIOS
+
+        scenarios = tuple(s for s in INDEPENDENT_SCENARIOS if not s.withheld)
+    config = StudyConfig(seeds=a.seeds, oracle_slice=a.oracle_slice, track=a.track,
+                         data_path=path, case=case)
     run_study(config, a.output, a.workers, scenarios)
 
 
@@ -104,12 +127,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--scenario", default="label_systematic", choices=[s.name for s in SCENARIOS])
     p.add_argument("--seed", type=int, default=7)
     p.add_argument("--ledger", type=Path, default=Path("artifacts/ledger.jsonl"))
+    p.add_argument("--workers", type=int, default=os.cpu_count())
     p.set_defaults(run=_investigate)
     p = sub.add_parser("collect", help="collect benchmark evidence (hours on two cores)")
     p.add_argument("--seeds", type=_seeds, required=True, help="inclusive range, e.g. 500-507")
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--workers", type=int, default=os.cpu_count())
-    p.add_argument("--real", action="store_true", help="faults injected into real census rows")
+    p.add_argument("--track", default="synthetic",
+                   choices=["synthetic", "independent", "housing", "adult"])
+    p.add_argument("--labels", default="plenty", choices=list(CASES),
+                   help="how much labelled deployment data the investigator has")
     p.add_argument("--oracle-slice", action="store_true", help="skip discovery; use true slice")
     p.add_argument("--cache", default="artifacts/data")
     p.set_defaults(run=_collect)

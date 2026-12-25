@@ -7,8 +7,9 @@ observed outcome and the predicted outcome distribution.
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Any, Protocol
 
 import numpy as np
 from numpy.typing import NDArray
@@ -51,8 +52,21 @@ class Slice:
     def features(self) -> frozenset[int]:
         return frozenset(c.feature for c in self.conditions)
 
-    def describe(self) -> str:
-        return " AND ".join(f"x{c.feature} {c.op} {c.threshold:.3f}" for c in self.conditions)
+    def describe(self, names: Sequence[str] | None = None) -> str:
+        """Readable form, with real column names when given."""
+        def name(j: int) -> str:
+            return names[j] if names else f"x{j}"
+        return " AND ".join(f"{name(c.feature)} {c.op} {c.threshold:.3f}"
+                            for c in self.conditions)
+
+    def to_list(self) -> list[dict[str, float | int | str]]:
+        return [{"feature": c.feature, "op": c.op, "threshold": c.threshold}
+                for c in self.conditions]
+
+    @classmethod
+    def from_list(cls, payload: Sequence[Mapping[str, Any]]) -> Slice:
+        return cls(tuple(Condition(int(c["feature"]), str(c["op"]), float(c["threshold"]))
+                         for c in payload))
 
 
 @dataclass(frozen=True)

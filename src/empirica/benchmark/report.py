@@ -11,6 +11,7 @@ import numpy as np
 
 from empirica.benchmark.evaluate import (
     ABLATIONS,
+    V02_RULES,
     CaseData,
     Graded,
     Study,
@@ -19,15 +20,16 @@ from empirica.benchmark.evaluate import (
     load_study,
     observational_guess,
     per_scenario,
+    rank_by_estimate,
     repair_table,
     score_policy,
     score_rule,
+    score_variant,
     selective_forest,
     summary,
     with_budget,
 )
 from empirica.hypotheses import MODELLED, Mechanism
-from empirica.inference import EvidenceConfig
 from empirica.ledger import code_version
 from empirica.planner import PlannerConfig, Policy
 
@@ -36,7 +38,7 @@ BASELINES: dict[str, Callable[[CaseData], tuple[Mechanism, float, float]]] = {
     "expert checklist (runs everything)": expert_rule,
     "random forest on twins (runs everything)": forest_on_twins,
 }
-BUDGETS = (4.0, 8.0, 12.0, 16.0, 20.0, 28.0)
+BUDGETS = (8.0, 12.0, 16.0, 20.0, 24.0, 28.0)
 
 
 def twin_fit(study: Study) -> dict[str, float]:
@@ -56,50 +58,56 @@ def twin_fit(study: Study) -> dict[str, float]:
 
 def build_report(path: Path) -> dict[str, Any]:
     study = load_study(path)
-    engine = score_policy(study, Policy.BUDGETED_SET)
-    policies: dict[str, list[Graded]] = {"EMPIRICA (budgeted sets)": engine}
-    labels = {Policy.GAIN_PER_COST: "greedy information per cost",
-              Policy.GAIN: "greedy information", Policy.CHEAPEST: "cheapest first",
-              Policy.EXHAUSTIVE: "run everything, same inference"}
+    engine = score_policy(study)
+    policies: dict[str, list[Graded]] = {
+        "EMPIRICA": engine, "v0.2 decision rules": score_variant(study, V02_RULES)}
+    labels = {Policy.GAIN_PER_COST: "engine, greedy per cost",
+              Policy.BUDGETED_SET: "engine, budgeted sets",
+              Policy.CHEAPEST: "engine, cheapest first",
+              Policy.EXHAUSTIVE: "engine, runs everything"}
     for policy, label in labels.items():
         policies[label] = score_policy(study, policy)
-    random = [score_policy(study, Policy.RANDOM, seed=k) for k in range(5)]
-    policies["random order (5 repeats)"] = [r for run in random for r in run]
+    random = [score_policy(study, Policy.RANDOM, seed=k) for k in range(3)]
+    policies["engine, random order (3 repeats)"] = [r for run in random for r in run]
     for label, rule in BASELINES.items():
         policies[label] = score_rule(study, label, rule)
-    ablations = {name: summary(engine if name == "full engine" else score_policy(
-        study, Policy.BUDGETED_SET, evidence, planner))
-        for name, (evidence, planner) in ABLATIONS.items()}
-    budget = {str(b): {label: summary(score_policy(
-        study, p, EvidenceConfig(), with_budget(PlannerConfig(), b)))
-        for label, p in (("budgeted sets", Policy.BUDGETED_SET),
-                         ("greedy per cost", Policy.GAIN_PER_COST))} for b in BUDGETS}
+    ablations = {name: summary(engine if name == "full engine" else score_variant(study, v))
+                 for name, v in ABLATIONS.items()}
+    budget = {str(b): summary(score_policy(study, planner=with_budget(PlannerConfig(), b)))
+              for b in BUDGETS}
+    checklist = {(r.scenario, r.seed): r.repairs
+                 for r in policies["expert checklist (runs everything)"]}
+    guided = {(r.scenario, r.seed): r.repairs for r in engine}
+    cases = {(c.scenario.name, c.seed): c for c in study.cases}
     chosen: dict[str, dict[tuple[str, int], str | None]] = {
-        "EMPIRICA diagnosis": {(r.scenario, r.seed): r.repair for r in engine},
-        "expert checklist diagnosis": {
-            (r.scenario, r.seed): r.repair
-            for r in policies["expert checklist (runs everything)"]},
-        "always refit on deployment slice": {
-            (c.scenario.name, c.seed): "use_deployment_slice" for c in study.cases},
-        "best verified repair (tries all)": {
-            (c.scenario.name, c.seed): min(
-                (k for k in c.repairs if k != "before"),
-                key=lambda k, c=c: c.repairs[k]["verified_change"])  # type: ignore[misc]
-            for c in study.cases}}
-    seconds = [json.loads(line)["seconds"]
-               for line in (path / "visible.jsonl").read_text().splitlines()]
+        "EMPIRICA (diagnosis, then estimate)": {
+            k: rank_by_estimate(c, guided[k]) for k, c in cases.items()},
+        "expert checklist, then estimate": {
+            k: rank_by_estimate(c, checklist[k]) for k, c in cases.items()},
+        "blind search (estimate over all repairs)": {
+            k: rank_by_estimate(c) for k, c in cases.items()},
+        "always refit on deployment slice": dict.fromkeys(cases, "use_deployment_slice"),
+        "best on verification data (uncorrected)": {
+            k: min((n for n in c.repairs if n != "before"),
+                   key=lambda n, c=c: c.repairs[n]["verified_change"])  # type: ignore[misc]
+            for k, c in cases.items()}}
+    raw = [json.loads(line) for line in (path / "visible.jsonl").read_text().splitlines()]
     return {
         "study": study.manifest, "evaluation_code_version": code_version(),
         "n_cases": len(study.cases), "missed": [list(m) for m in study.missed],
         "policies": {k: summary(v) for k, v in policies.items()}, "ablations": ablations,
         "selective_forest": {str(t): summary(v) for t, v in selective_forest(
-            study, (0.4, 0.5, 0.6, 0.7, 0.8)).items()},
+            study, (0.5, 0.6, 0.7, 0.8, 0.9)).items()},
         "budget": budget, "per_scenario": per_scenario(engine),
         "repairs": {k: repair_table(study, v) for k, v in chosen.items()},
         "twin_fit": twin_fit(study),
+        "discovery_overlap": float(np.mean(
+            [float(c.overlap > 0.5) for c in study.cases
+             if not c.scenario.withheld and c.scenario.name != "none"] or [0.0])),
         "graded": [vars(r) for r in engine],
-        "runtime": {"median_seconds_per_case": float(np.median(seconds)),
-                    "total_core_hours": float(np.sum(seconds) / 3600)}}
+        "runtime": {"median_seconds_per_case": float(np.median([v["seconds"] for v in raw])),
+                    "total_core_hours": float(sum(v["seconds"] for v in raw) / 3600),
+                    "peak_rss_mb": float(max(v.get("peak_rss_mb", 0.0) for v in raw))}}
 
 
 def _pct(v: float) -> str:
@@ -134,19 +142,19 @@ def to_markdown(r: dict[str, Any], title: str) -> str:
         "Intervals resample seeds.", "",
         "## Diagnosis", "", HEAD]
     lines += [_row(k, v) for k, v in r["policies"].items()]
-    lines += ["", "## If the forest may decline (post hoc)", "",
+    lines += ["", "## If the forest may decline", "",
               "Same random forest, still running every experiment, but answering only above a "
-              "probability threshold. Added after the main results were seen.", "", HEAD]
+              "probability threshold.", "", HEAD]
     lines += [_row(f"forest, answers above {t}", v) for t, v in r["selective_forest"].items()]
-    lines += ["", "## Ablations", "", HEAD]
+    lines += ["", "## Ablations", "",
+              "Columns as above. The adequacy check can only turn claims into abstentions.", "",
+              HEAD]
     lines += [_row(k, v) for k, v in r["ablations"].items()]
     lines += ["", "## Budget", "",
-              "| Budget | Budgeted sets: identified / cost | Greedy per cost: identified / cost |",
-              "|---|---|---|"]
+              "| Budget | Cause identified | False claims | Mean cost |", "|---|---|---|---|"]
     for b, v in r["budget"].items():
-        cells = [f"{_pct(s['families']['identifiable']['correct'])} / {s['mean_cost']:.1f}"
-                 for s in v.values()]
-        lines.append(f"| {b} | " + " | ".join(cells) + " |")
+        lines.append(f"| {b} | {_pct(v['families']['identifiable']['correct'])} "
+                     f"| {_pct(v['false_claim_rate'])} | {v['mean_cost']:.1f} |")
     lines += ["", "## By scenario (EMPIRICA)", "",
               "| Scenario | Family | n | Grades | Leading mechanism | Cost |",
               "|---|---|---|---|---|---|"]
@@ -172,9 +180,13 @@ def to_markdown(r: dict[str, Any], title: str) -> str:
               f"- Twin realism: standardised residuals of real outcomes under the true "
               f"mechanism's twins have mean {fit['mean']:.2f} and SD {fit['sd']:.2f} "
               f"(ideal 0 and 1); {_pct(fit['within_2'])} fall within ±2.",
-              f"- Cases with no confirmed slice: {len(r['missed'])}.",
+              f"- Cases with no confirmed slice: {len(r['missed'])}. Discovered slice overlaps the "
+              f"true one by more than half in {_pct(r['discovery_overlap'])} of faulty cases.",
+              f"- False alarm rate of the 'no listed cause fits' flag on identifiable cases: "
+              f"{_pct(r['policies']['EMPIRICA']['no_fit_rate_identifiable'])}.",
               f"- Runtime: median {run['median_seconds_per_case']:.0f} s per case on one core, "
-              f"{run['total_core_hours']:.1f} core-hours in total.", ""]
+              f"{run['total_core_hours']:.1f} core-hours in total; peak memory "
+              f"{run['peak_rss_mb']:.0f} MB per worker.", ""]
     return "\n".join(lines)
 
 

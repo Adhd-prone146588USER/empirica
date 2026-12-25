@@ -25,9 +25,10 @@ from dataclasses import dataclass, replace
 import numpy as np
 from scipy.linalg import solve_triangular
 from scipy.special import gammaln, logsumexp
+from scipy.stats import f as f_distribution
 
 from empirica.experiments import OBSERVATIONS
-from empirica.hypotheses import MODELLED, Mechanism
+from empirica.hypotheses import MODELLED, Cause, Mechanism
 from empirica.types import FloatArray
 
 
@@ -70,7 +71,8 @@ class EvidenceModel:
 
     def __init__(self, simulated: FloatArray, names: tuple[str, ...],
                  config: EvidenceConfig | None = None,
-                 mechanisms: tuple[Mechanism, ...] = MODELLED) -> None:
+                 mechanisms: Sequence[Cause] = MODELLED,
+                 prior: FloatArray | None = None) -> None:
         if simulated.ndim != 3 or simulated.shape[2] != len(names):
             raise ValueError("simulated must have shape (mechanism, world, outcome)")
         if simulated.shape[1] < 4:
@@ -78,7 +80,7 @@ class EvidenceModel:
         self.config = cfg = config or EvidenceConfig()
         self.names = names
         self.index = {n: i for i, n in enumerate(names)}
-        self.mechanisms: tuple[Mechanism, ...] = (*mechanisms, Mechanism.UNMODELLED)
+        self.mechanisms: tuple[Cause, ...] = (*mechanisms, Mechanism.UNMODELLED)
         _, r, d = simulated.shape
         mean = simulated.mean(axis=1)
         resid = simulated - mean[:, None, :]
@@ -98,8 +100,11 @@ class EvidenceModel:
         self.scale = np.stack([*scales, np.diag(total * cfg.unmodelled_inflation)])
         # Convert covariances to t scale matrices so the modelled covariance is preserved.
         self.scale *= (cfg.dof - 2) / cfg.dof
-        known = (1 - cfg.unmodelled_prior) / len(mechanisms)
-        self.log_prior = np.log(np.append(np.full(len(mechanisms), known), cfg.unmodelled_prior))
+        weights = np.ones(len(mechanisms)) if prior is None else np.asarray(prior, dtype=float)
+        if weights.shape != (len(mechanisms),) or (weights <= 0).any():
+            raise ValueError("prior must hold one positive weight per mechanism")
+        known = (1 - cfg.unmodelled_prior) * weights / weights.sum()
+        self.log_prior = np.log(np.append(known, cfg.unmodelled_prior))
 
     def without_observational_prior(self) -> EvidenceModel:
         """The same outcome model with the observational discount set to zero."""
@@ -130,6 +135,35 @@ class EvidenceModel:
         joint = (self.log_prior + self.config.observation_weight * self._loglik(passive)
                  + self.interventional_loglik(observed))
         return np.asarray(joint - logsumexp(joint))
+
+    def adequacy(self, observed: dict[str, float]) -> FloatArray:
+        """Predictive p-value of the experiment outcomes so far, per listed mechanism.
+
+        For a multivariate t in ``d`` dimensions the squared Mahalanobis distance over ``d`` has
+        an F(d, dof) distribution. A small value means twins of that mechanism do not produce
+        data like this, however much better it is than its rivals. The diffuse alternative is
+        given 1, since it makes no prediction that could fail.
+        """
+        observed = {n: v for n, v in observed.items() if n not in OBSERVATIONS}
+        if not observed:
+            return np.ones(len(self.mean))
+        cols = self._columns(tuple(observed))
+        o = np.array(list(observed.values()))
+        out = np.ones(len(self.mean))
+        for h in range(len(self.mean) - 1):
+            delta = o - self.mean[h][cols]
+            maha = float(delta @ np.linalg.solve(self.scale[h][np.ix_(cols, cols)], delta))
+            out[h] = f_distribution.sf(maha / len(cols), len(cols), self.config.dof)
+        return out
+
+    def separation(self, experiment: str) -> FloatArray:
+        """Pairwise distance between mechanisms' predicted outcomes, in standard deviations."""
+        j = self.index[experiment]
+        mean = self.mean[:-1, j]
+        # Undo the covariance-to-scale conversion so the unit is a standard deviation.
+        var = self.scale[:-1, j, j] * self.config.dof / (self.config.dof - 2)
+        return np.asarray(np.abs(mean[:, None] - mean[None, :])
+                          / np.sqrt((var[:, None] + var[None, :]) / 2))
 
     def _conditional(self, h: int, new: np.ndarray, old: np.ndarray, o: FloatArray
                      ) -> tuple[FloatArray, FloatArray, float]:

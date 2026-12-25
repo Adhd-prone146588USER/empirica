@@ -17,6 +17,33 @@ class Mechanism(StrEnum):
     UNMODELLED = "none_of_the_above"
 
 
+@dataclass(frozen=True, order=True)
+class Compound:
+    """Two mechanisms acting together in one slice."""
+
+    parts: tuple[Mechanism, Mechanism]
+
+    def __post_init__(self) -> None:
+        if self.parts != tuple(sorted(set(self.parts))) or len(self.parts) != 2:
+            raise ValueError("a compound needs two different mechanisms in sorted order")
+
+    @classmethod
+    def of(cls, a: Mechanism, b: Mechanism) -> Compound:
+        first, second = sorted((a, b))
+        return cls((first, second))
+
+    def __str__(self) -> str:
+        return " + ".join(self.parts)
+
+
+Cause = Mechanism | Compound
+
+
+def parts_of(cause: Cause) -> frozenset[Mechanism]:
+    """The single mechanisms a cause consists of."""
+    return frozenset(cause.parts if isinstance(cause, Compound) else (cause,))
+
+
 class Effect(StrEnum):
     """Direction an experiment outcome is predicted to move, relative to no effect."""
 

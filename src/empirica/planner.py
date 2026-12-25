@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from itertools import combinations
@@ -10,7 +10,7 @@ from itertools import combinations
 import numpy as np
 
 from empirica.experiments import OBSERVATIONS
-from empirica.hypotheses import Mechanism
+from empirica.hypotheses import Cause
 from empirica.inference import EvidenceModel, entropy_bits
 
 
@@ -26,20 +26,25 @@ class Policy(StrEnum):
 
 class Verdict(StrEnum):
     SUPPORTED = "supported"
-    UNMODELLED = "outside_hypothesis_space"
+    NO_FIT = "unresolved_no_listed_cause_fits"
     EXHAUSTED = "unresolved_not_identifiable_with_available_experiments"
     BUDGET = "unresolved_budget_exhausted"
 
 
+DEFAULT_POLICY = Policy.GAIN
+
+
 @dataclass(frozen=True)
 class PlannerConfig:
-    budget: float = 16.0
+    budget: float = 20.0
     support_threshold: float = 0.90
     reject_threshold: float = 0.02
     exhausted_bits: float = 0.10
     draws: int = 128
     set_tolerance: float = 0.10
     min_bayes_factor: float = 10.0
+    decisive_separation: float = 3.0
+    adequacy_level: float = 0.05
 
 
 @dataclass(frozen=True)
@@ -55,22 +60,25 @@ class Step:
 @dataclass(frozen=True)
 class Conclusion:
     verdict: Verdict
-    posterior: dict[Mechanism, float]
-    credible_set: tuple[Mechanism, ...]
-    rejected: tuple[Mechanism, ...]
+    posterior: dict[Cause, float]
+    credible_set: tuple[Cause, ...]
+    rejected: tuple[Cause, ...]
     steps: tuple[Step, ...]
     spent: float
     remaining_bits: float
     withheld_bits: dict[str, float] = field(default_factory=dict)
+    # Rivals not separated from the leader, with the decisive tests that were not run.
+    missing_tests: dict[Cause, tuple[str, ...]] = field(default_factory=dict)
+    adequacy: dict[Cause, float] = field(default_factory=dict)
 
     @property
-    def leading(self) -> Mechanism:
+    def leading(self) -> Cause:
         return max(self.posterior, key=lambda m: self.posterior[m])
 
 
-def credible_set(posterior: dict[Mechanism, float], level: float) -> tuple[Mechanism, ...]:
+def credible_set(posterior: dict[Cause, float], level: float) -> tuple[Cause, ...]:
     """Smallest set of mechanisms whose total posterior reaches ``level``."""
-    out: list[Mechanism] = []
+    out: list[Cause] = []
     total = 0.0
     for m in sorted(posterior, key=lambda k: -posterior[k]):
         out.append(m)
@@ -87,6 +95,26 @@ def shown_by_intervention(model: EvidenceModel, seen: dict[str, float], best: in
         return False
     ll = model.interventional_loglik(seen)
     return bool(ll[best] - np.delete(ll, best).max() >= np.log(min_bayes_factor))
+
+
+def untested_rivals(model: EvidenceModel, seen: Mapping[str, float], best: int,
+                    catalogue: Iterable[str], threshold: float) -> dict[Cause, list[str]]:
+    """Rivals for which a decisive test exists but none has been run.
+
+    An experiment is decisive for a pair of mechanisms if their predicted outcomes lie at least
+    ``threshold`` standard deviations apart. If the catalogue holds such a test for the leader
+    against a rival and none has been run, indirect evidence is not accepted in its place: it
+    depends on fine details of the simulator, while a decisive test does not.
+    """
+    if best >= len(model.mechanisms) - 1:
+        return {}
+    tests = {e: model.separation(e)[best] for e in catalogue}
+    out: dict[Cause, list[str]] = {}
+    for r, rival in enumerate(model.mechanisms[:-1]):
+        decisive = [e for e, sep in tests.items() if sep[r] >= threshold]
+        if r != best and decisive and not any(e in seen for e in decisive):
+            out[rival] = decisive
+    return out
 
 
 def affordable_sets(menu: Mapping[str, float], budget: float) -> list[tuple[str, ...]]:
@@ -120,7 +148,7 @@ def next_from_best_set(model: EvidenceModel, seen: dict[str, float], menu: Mappi
 
 def investigate(model: EvidenceModel, observations: Mapping[str, float],
                 menu: Mapping[str, float], execute: Callable[[str], float],
-                config: PlannerConfig | None = None, policy: Policy = Policy.BUDGETED_SET,
+                config: PlannerConfig | None = None, policy: Policy = DEFAULT_POLICY,
                 withheld: tuple[str, ...] = (), seed: int = 0) -> Conclusion:
     """Run experiments until a mechanism is supported or a reason to stop is established.
 
@@ -141,30 +169,60 @@ def investigate(model: EvidenceModel, observations: Mapping[str, float],
     seen, left, spent = dict(observations), dict(menu), 0.0
     steps: list[Step] = []
 
+    nothing_fits = False
+    rivals: dict[Cause, list[str]] = {}
+
     def conclude(verdict: Verdict, log_post: np.ndarray, bits: float) -> Conclusion:
         post = {m: float(p) for m, p in zip(model.mechanisms, np.exp(log_post), strict=True)}
+        if verdict in (Verdict.EXHAUSTED, Verdict.BUDGET) and nothing_fits:
+            verdict = Verdict.NO_FIT
         return Conclusion(
             verdict, post, credible_set(post, cfg.support_threshold),
             tuple(m for m, p in post.items() if p < cfg.reject_threshold), tuple(steps), spent,
             bits,
             {w: model.information_gain((w,), seen, draws=cfg.draws, seed=seed) for w in withheld}
-            if verdict in (Verdict.EXHAUSTED, Verdict.BUDGET) else {})
+            if verdict is not Verdict.SUPPORTED else {},
+            {m: tuple(tests) for m, tests in rivals.items() if post[m] >= cfg.reject_threshold},
+            {m: float(p) for m, p in
+             zip(model.mechanisms, model.adequacy(seen), strict=True)})
 
+    def run(pick: str, gains: dict[str, float], bits: float) -> None:
+        nonlocal spent
+        seen[pick] = execute(pick)
+        spent += left.pop(pick)
+        after = np.exp(model.log_posterior(seen))
+        steps.append(Step(pick, menu[pick], seen[pick], gains, bits,
+                          {str(m): float(p) for m, p in
+                           zip(model.mechanisms, after, strict=True)}))
+
+    catalogue = (*menu, *withheld)
     while True:
         log_post = model.log_posterior(seen)
         best = int(np.argmax(log_post))
+        fits = model.adequacy(seen) >= cfg.adequacy_level
+        nothing_fits = bool(set(seen) - set(OBSERVATIONS)) and not fits[:-1].any()
         confident = bool(np.exp(log_post[best]) >= cfg.support_threshold)
-        decided = confident and shown_by_intervention(model, seen, best, cfg.min_bayes_factor)
-        view = model.without_observational_prior() if confident and not decided else model
+        shown = confident and shown_by_intervention(model, seen, best, cfg.min_bayes_factor)
+        rivals = untested_rivals(model, seen, best, catalogue, cfg.decisive_separation)
+        view = model.without_observational_prior() if confident and not shown else model
         affordable = {n: c for n, c in left.items() if spent + c <= cfg.budget + 1e-9}
+        may_stop = policy is not Policy.EXHAUSTIVE or not left
         if policy is Policy.EXHAUSTIVE:
-            affordable, decided = left, decided and not left
+            affordable = left
         if policy is Policy.OBSERVE_ONLY:
             affordable = {}
-        if decided:
-            name = model.mechanisms[best]
-            verdict = Verdict.UNMODELLED if name is Mechanism.UNMODELLED else Verdict.SUPPORTED
-            return conclude(verdict, log_post, 0.0)
+        if may_stop and shown and not rivals:
+            unlisted = best == len(model.mechanisms) - 1 or not fits[best]
+            return conclude(Verdict.NO_FIT if unlisted else Verdict.SUPPORTED, log_post, 0.0)
+        wanted = sorted({e for es in rivals.values() for e in es if e in left})
+        if shown and rivals and policy not in (Policy.EXHAUSTIVE, Policy.OBSERVE_ONLY):
+            reachable = [e for e in wanted if e in affordable]
+            if reachable:
+                pick = max(reachable, key=lambda e: (
+                    sum(e in es for es in rivals.values()) / menu[e], e))
+                run(pick, {}, 0.0)
+                continue
+            return conclude(Verdict.BUDGET if wanted else Verdict.EXHAUSTED, log_post, 0.0)
         joint = min(view.information_gain(tuple(left), seen, draws=cfg.draws, seed=seed),
                     entropy_bits(view.log_posterior(seen))) if left else 0.0
         if (policy is not Policy.EXHAUSTIVE and joint < cfg.exhausted_bits) or not left:
@@ -187,9 +245,4 @@ def investigate(model: EvidenceModel, observations: Mapping[str, float],
             pick = str(rng.choice(sorted(affordable)))
         else:
             pick = min(affordable, key=lambda n: (affordable[n], n))
-        seen[pick] = execute(pick)
-        spent += left.pop(pick)
-        after = np.exp(model.log_posterior(seen))
-        steps.append(Step(pick, menu[pick], seen[pick], gains, joint,
-                          {str(m): float(p) for m, p in
-                           zip(model.mechanisms, after, strict=True)}))
+        run(pick, gains, joint)

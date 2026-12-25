@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import resource
 import time
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, dataclass, field
@@ -19,10 +20,12 @@ from typing import Any
 import numpy as np
 from threadpoolctl import threadpool_limits
 
+from empirica.benchmark.evaluate import ALL_SCENARIOS, compounds_needed
 from empirica.benchmark.generator import (
     SCENARIOS,
     CaseConfig,
     Environment,
+    Population,
     Scenario,
     SealedTruth,
     make_case,
@@ -30,6 +33,7 @@ from empirica.benchmark.generator import (
 from empirica.benchmark.realdata import RealWorld
 from empirica.discovery import DiscoveryConfig, discover
 from empirica.experiments import EXPERIMENTS, Workbench, to_scale
+from empirica.hypotheses import Compound
 from empirica.learner import LearnerConfig, errors, fit
 from empirica.ledger import code_version, data_version, digest
 from empirica.repair import (
@@ -38,6 +42,7 @@ from empirica.repair import (
     RepairContext,
     audit_groups,
     baseline,
+    estimate_repairs,
     verify_repair,
 )
 from empirica.twin import OUTCOMES, simulate_outcomes
@@ -52,7 +57,8 @@ class StudyConfig:
     worlds: int = 16
     candidates: int = 64
     oracle_slice: bool = False
-    real_data: str | None = None  # path to housing.csv selects the semi-synthetic track
+    track: str = "synthetic"  # or "independent", or the name of a real dataset
+    data_path: str | None = None  # local CSV, for real datasets only
     case: CaseConfig = field(default_factory=CaseConfig)
     learner: LearnerConfig = field(default_factory=LearnerConfig)
     discovery: DiscoveryConfig = field(default_factory=DiscoveryConfig)
@@ -72,27 +78,51 @@ def _final_metrics(p: Predictor, truth_mask: np.ndarray, x: FloatArray, y: IntAr
 
 def evaluate_repairs(env: Environment, truth: SealedTruth, where: Slice, learner: LearnerConfig,
                      suspect: int) -> dict[str, Any]:
-    """Investigator-side verification plus evaluator-side final metrics for every repair."""
-    ctx = RepairContext(env, where, learner, suspect)
+    """Investigator-side estimates and verification plus evaluator-side final metrics."""
+    ctx = RepairContext(env.data, where, learner, suspect,
+                        env.acquire_training(where, Workbench.ACQUIRE_ROWS))
+    estimates = {e.repair: e for e in estimate_repairs(ctx)}
     before = baseline(ctx)
     inside = truth.where.mask(truth.x_final)
     out: dict[str, Any] = {
         "before": _final_metrics(before, inside, truth.x_final, truth.y_final, truth.where)}
-    for name, build in REPAIRS.items():
-        after = build(ctx)
+    for name, spec in REPAIRS.items():
+        after = spec.build(ctx)
         report = verify_repair(name, before, after, *env.verification, where)
         out[name] = {
             "decision": str(report.decision), "reasons": list(report.reasons),
-            "verified_change": report.target.change,
+            "verified_change": report.target.change, "estimate": estimates[name].score,
             "final": _final_metrics(after, inside, truth.x_final, truth.y_final, truth.where)}
     return out
+
+
+def make_world(scenario: Scenario, seed: int, config: StudyConfig) -> Population | None:
+    """Population for a track, or ``None`` for the default synthetic one."""
+    if config.track == "synthetic":
+        return None
+    if config.track == "independent":
+        from empirica.benchmark.independent import IndependentWorld
+
+        return IndependentWorld(scenario, seed)
+    if config.data_path is None:
+        raise ValueError(f"track {config.track!r} needs data_path")
+    return RealWorld(scenario, seed, Path(config.data_path), config.track)
+
+
+def second_stage_pairs(visible: dict[str, Any], base: Scenario) -> tuple[Compound, ...]:
+    """Compounds the default engine would simulate for this case or its withheld variants."""
+    pairs: set[Compound] = set()
+    for scenario in (s for s in ALL_SCENARIOS if s.faults == base.faults):
+        pairs |= set(compounds_needed(np.array(visible["simulated"]), visible["observations"],
+                                      visible["outcomes"], scenario.withheld))
+    return tuple(sorted(pairs))
 
 
 def collect_case(scenario: Scenario, seed: int, config: StudyConfig) -> dict[str, Any]:
     """Everything about one case, split into ``visible`` and ``sealed`` parts."""
     start = time.perf_counter()
     with threadpool_limits(1):
-        world = RealWorld(scenario, seed, Path(config.real_data)) if config.real_data else None
+        world = make_world(scenario, seed, config)
         env, truth = make_case(scenario, seed, config.case, world)
         data = env.data
         model = fit(config.learner, data.x_train, data.y_train)
@@ -121,9 +151,17 @@ def collect_case(scenario: Scenario, seed: int, config: StudyConfig) -> dict[str
             visible["simulated"] = simulate_outcomes(
                 env, where, config.learner, worlds=config.worlds,
                 candidates=config.candidates, seed=seed).tolist()
+            pairs = second_stage_pairs(visible, scenario)
+            if pairs:
+                extra = simulate_outcomes(
+                    env, where, config.learner, worlds=config.worlds,
+                    candidates=config.candidates, seed=seed, mechanisms=pairs)
+                visible["compounds"] = {str(p): e.tolist()
+                                        for p, e in zip(pairs, extra, strict=True)}
             sealed["repairs"] = evaluate_repairs(env, truth, where, config.learner,
                                                  bench.suspect_feature)
     visible["seconds"] = time.perf_counter() - start
+    visible["peak_rss_mb"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
     return {"visible": visible, "sealed": sealed}
 
 

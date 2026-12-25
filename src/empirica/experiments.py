@@ -10,12 +10,20 @@ from functools import cached_property
 import numpy as np
 from scipy.stats import beta
 
-from empirica.learner import LearnerConfig, errors, fit, proba
+from empirica.learner import Learner, errors, fit, proba
 from empirica.types import FloatArray, IntArray, Site, Slice
 
 
 class EmptySliceError(ValueError):
     """Too few deployment rows fall in the slice to measure anything."""
+
+
+class MeasurementRequired(Exception):
+    """Raised by a site when an experiment must wait for someone to supply measurements."""
+
+    def __init__(self, experiment: str, rows: tuple[int, ...], count: int) -> None:
+        super().__init__(f"{experiment} needs {count} measurements")
+        self.experiment, self.rows, self.count = experiment, rows, count
 
 
 class Kind(StrEnum):
@@ -62,7 +70,7 @@ class Workbench:
     ACQUIRE_ROWS = 300
     TOLERANCE = 0.5
 
-    def __init__(self, site: Site, where: Slice, learner: LearnerConfig, seed: int) -> None:
+    def __init__(self, site: Site, where: Slice, learner: Learner, seed: int) -> None:
         self.site, self.where, self.learner, self.seed = site, where, learner, seed
         self.data = site.data
         self.train_in = where.mask(self.data.x_train)
@@ -121,7 +129,7 @@ class Workbench:
         mean = float(diff.mean())
         return Outcome(mean, mean - half, mean + half, len(diff), fits, detail)
 
-    def refit(self, x: FloatArray, y: IntArray, learner: LearnerConfig | None = None) -> Outcome:
+    def refit(self, x: FloatArray, y: IntArray, learner: Learner | None = None) -> Outcome:
         return self.reduction(errors(fit(learner or self.learner, x, y),
                                      self.slice_x, self.slice_y), 1)
 

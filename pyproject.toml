@@ -4,20 +4,28 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "empirica-lab"
-version = "0.2.0"
+version = "1.0.0rc1"
 description = "Reproducible experimental investigation of machine-learning failures"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = ["numpy>=2.0", "pandas>=2.1", "scikit-learn>=1.4", "scipy>=1.11", "threadpoolctl>=3"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.5", "mypy>=1.10"]
+torch = ["torch>=2.4"]
+server = ["fastapi>=0.115", "uvicorn>=0.30", "sqlalchemy>=2.0.30", "alembic>=1.13", "psycopg[binary]>=3.2", "pydantic-settings>=2.4", "pydantic[email]>=2.8", "python-multipart>=0.0.20", "prometheus-client>=0.20"]
+s3 = ["boto3>=1.34"]
+dev = ["pytest>=8", "ruff>=0.5", "mypy>=1.10", "httpx>=0.27", "moto[s3]>=5"]
 
 [project.scripts]
 empirica = "empirica.cli:main"
+empirica-server = "empirica_server.manage:main"
+empirica-worker = "empirica_server.worker:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+empirica_server = ["migrations/*.mako"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
@@ -31,12 +39,16 @@ target-version = "py311"
 select = ["E", "F", "W", "I", "B", "UP", "C4", "SIM", "RUF", "NPY"]
 ignore = ["RUF001", "RUF002", "RUF003", "C408", "SIM300"]
 
+[tool.ruff.lint.per-file-ignores]
+"src/empirica_server/migrations/versions/*" = ["E501", "W291"]
+
 [tool.mypy]
 strict = true
-files = ["src/empirica"]
-exclude = ["legacy"]
+plugins = ["pydantic.mypy"]
+files = ["src/empirica", "src/empirica_server"]
+exclude = ["legacy", "migrations"]
 
 [[tool.mypy.overrides]]
-module = ["sklearn.*", "scipy.*", "pandas.*", "threadpoolctl.*", "empirica.benchmark.legacy", "empirica.legacy_discovery"]
+module = ["sklearn.*", "scipy.*", "pandas.*", "threadpoolctl.*", "torch.*", "boto3.*", "empirica.benchmark.legacy", "empirica.legacy_discovery"]
 ignore_missing_imports = true
 follow_imports = "skip"

@@ -53,7 +53,7 @@ class ExperimentRecord:
     intervention: str
     control: str
     dataset_version: str
-    learner: dict[str, float]
+    learner: dict[str, Any]
     seed: int
     code_version: str
     status: str
