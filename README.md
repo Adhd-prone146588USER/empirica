@@ -73,6 +73,7 @@ Their raw inputs are not analysed.
 | [Architecture](docs/ARCHITECTURE.md), [developer guide](docs/DEVELOPER_GUIDE.md) | How it is built and extended |
 | [Evaluation protocol](benchmarks/PROTOCOL.md) | Fixed before the test data existed |
 | [Related work](docs/RELATED_WORK.md), [research charter](docs/RESEARCH_CHARTER.md) | What is and is not new |
+| [Release verification](docs/VERIFICATION.md) | What was run, and what was not |
 | [Audit of v0.1](docs/AUDIT.md), [changelog](CHANGELOG.md) | History |
 
 ## Reproduce the results
