@@ -358,7 +358,7 @@
      "account"
     ],
     "summary": "Login",
-    "description": "Sign in with email and password. Repeated failures are throttled per account.",
+    "description": "Sign in with email and password.\n\nFailures are throttled per account and address, so a stranger cannot lock the owner out from\nelsewhere. A ten times higher limit per account slows guessing from many addresses.",
     "operationId": "login_api_v1_auth_login_post",
     "requestBody": {
      "content": {
@@ -3549,7 +3549,7 @@
      "repairs"
     ],
     "summary": "Verify",
-    "description": "Judge one repair on data no earlier step has seen.\n\nEvery attempt on the same data makes a false acceptance more likely, so the k-th attempt is\ntested at level 0.05 / (k (k + 1)). The levels sum to 0.05 however many repairs are tried.",
+    "description": "Judge one repair on data no earlier step has seen.\n\nEvery verification on the same rows makes a false acceptance more likely, so the k-th is\ntested at level 0.05 / (k (k + 1)). All verifications on this deployment file count, in every\ninvestigation of yours. The levels sum to 0.05 however many repairs are tried.",
     "operationId": "verify_api_v1_investigations__investigation_id__repairs_post",
     "parameters": [
      {
@@ -4659,6 +4659,7 @@
       "type": "string",
       "maxLength": 120,
       "minLength": 1,
+      "pattern": "^[^\\x00-\\x1f\\x7f]*$",
       "title": "Name"
      }
     },
@@ -4876,6 +4877,7 @@
       "type": "string",
       "maxLength": 120,
       "minLength": 1,
+      "pattern": "^[^\\x00-\\x1f\\x7f]*$",
       "title": "Name"
      },
      "file": {
@@ -5550,6 +5552,7 @@
       "type": "string",
       "maxLength": 120,
       "minLength": 1,
+      "pattern": "^[^\\x00-\\x1f\\x7f]*$",
       "title": "Name"
      },
      "training_dataset_id": {
@@ -5560,12 +5563,14 @@
       "type": "string",
       "maxLength": 128,
       "minLength": 1,
+      "pattern": "^[^\\x00-\\x1f\\x7f]*$",
       "title": "Time Column"
      },
      "value_column": {
       "type": "string",
       "maxLength": 128,
       "minLength": 1,
+      "pattern": "^[^\\x00-\\x1f\\x7f]*$",
       "title": "Value Column"
      },
      "forecaster": {
@@ -5800,6 +5805,11 @@
        }
       ],
       "title": "Ledger Intact"
+     },
+     "next_trial": {
+      "type": "integer",
+      "title": "Next Trial",
+      "description": "Trial number the next repair verification would get. The k-th trial is tested at level 0.05 / (k (k + 1))."
      }
     },
     "type": "object",
@@ -5820,7 +5830,8 @@
      "experiments",
      "measurements",
      "job",
-     "ledger_intact"
+     "ledger_intact",
+     "next_trial"
     ],
     "title": "InvestigationDetail"
    },
@@ -5830,6 +5841,7 @@
       "type": "string",
       "maxLength": 120,
       "minLength": 1,
+      "pattern": "^[^\\x00-\\x1f\\x7f]*$",
       "title": "Name"
      },
      "model_id": {
@@ -6473,6 +6485,7 @@
       "type": "string",
       "maxLength": 120,
       "minLength": 1,
+      "pattern": "^[^\\x00-\\x1f\\x7f]*$",
       "title": "Name"
      },
      "model_id": {
@@ -6601,12 +6614,14 @@
       "type": "string",
       "maxLength": 120,
       "minLength": 1,
+      "pattern": "^[^\\x00-\\x1f\\x7f]*$",
       "title": "Name"
      },
      "target": {
       "type": "string",
       "maxLength": 128,
       "minLength": 1,
+      "pattern": "^[^\\x00-\\x1f\\x7f]*$",
       "title": "Target"
      },
      "positive": {
@@ -6625,6 +6640,7 @@
       "type": "string",
       "maxLength": 128,
       "minLength": 1,
+      "pattern": "^[^\\x00-\\x1f\\x7f]*$",
       "title": "Probability Column"
      }
     },
@@ -6663,11 +6679,13 @@
       "type": "string",
       "maxLength": 120,
       "minLength": 1,
+      "pattern": "^[^\\x00-\\x1f\\x7f]*$",
       "title": "Name"
      },
      "description": {
       "type": "string",
       "maxLength": 2000,
+      "pattern": "^[^\\x00]*$",
       "title": "Description",
       "default": ""
      }
@@ -6773,6 +6791,7 @@
       "type": "string",
       "maxLength": 120,
       "minLength": 1,
+      "pattern": "^[^\\x00-\\x1f\\x7f]*$",
       "title": "Name"
      },
      "training_dataset_id": {
@@ -6783,6 +6802,7 @@
       "type": "string",
       "maxLength": 128,
       "minLength": 1,
+      "pattern": "^[^\\x00-\\x1f\\x7f]*$",
       "title": "Target"
      },
      "positive": {
@@ -6803,7 +6823,8 @@
         "items": {
          "type": "string",
          "maxLength": 128,
-         "minLength": 1
+         "minLength": 1,
+         "pattern": "^[^\\x00-\\x1f\\x7f]*$"
         },
         "type": "array",
         "maxItems": 200
@@ -6883,6 +6904,11 @@
       "type": "integer",
       "title": "Attempt"
      },
+     "trial": {
+      "type": "integer",
+      "title": "Trial",
+      "description": "Place among all verifications on the same rows."
+     },
      "name": {
       "type": "string",
       "title": "Name"
@@ -6942,6 +6968,7 @@
      "id",
      "investigation_id",
      "attempt",
+     "trial",
      "name",
      "status",
      "error",

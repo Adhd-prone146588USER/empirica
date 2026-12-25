@@ -26,7 +26,7 @@ export function MeasurementPanel({ m, error, target }: { m: Measurement; error: 
     const wrong = checkFile(next, capabilities.data?.limits.max_upload_mb ?? null);
     const header = wrong ? null : await readHeader(next);
     const issue = wrong ?? (header && "problem" in header ? header.problem : null)
-      ?? (m.experiment !== "acquire_train" && header && "columns" in header && !header.columns.includes("row_id") ? "The file needs the row_id column from the template." : null);
+      ?? (m.experiment !== "acquire_train" && header && "columns" in header && !header.columns.some((c) => c.endsWith("row_id")) ? "The file needs the row number column from the template." : null);
     setProblem(issue);
     setFile(issue ? null : next);
   }
@@ -41,7 +41,7 @@ export function MeasurementPanel({ m, error, target }: { m: Measurement; error: 
         </div>
         <ol className="request-steps">
           <li>
-            <p>Download the rows to measure. {words.file}{m.experiment === "audit_labels" && target ? ` The column is ${target}.` : ""}</p>
+            <p>Download the rows to measure. {words.file}{m.experiment === "audit_labels" && target ? ` The column is ${target}.` : ""}{m.experiment === "remeasure" && " Fill in every cell. Write MISSING where the source really has no value."}</p>
             <Button onClick={async () => { setFailed(null); try { await download(`/measurements/${m.id}/template.csv`, `${m.experiment}.csv`); } catch (e) { setFailed(e as Error); } }}>Download template</Button>
             {failed && <ErrorNote error={failed} title="The download failed" />}
           </li>

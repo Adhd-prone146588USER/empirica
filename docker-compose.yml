@@ -1,0 +1,90 @@
+# The whole platform on one machine: docker compose up --build, then http://localhost:3000
+# For a public server add deploy/production.yml (HTTPS, required secrets, no default password).
+name: empirica
+
+x-app: &app
+  build: .
+  image: empirica-app:${EMPIRICA_VERSION:-dev}
+  environment: &env
+    EMPIRICA_ENVIRONMENT: ${EMPIRICA_ENVIRONMENT:-development}
+    EMPIRICA_DATABASE_URL: postgresql+psycopg://empirica:${POSTGRES_PASSWORD:-empirica}@db/empirica
+    EMPIRICA_ALLOW_SIGNUP: ${EMPIRICA_ALLOW_SIGNUP:-true}
+    EMPIRICA_SECURE_COOKIES: ${EMPIRICA_SECURE_COOKIES:-false}
+    EMPIRICA_METRICS_TOKEN: ${EMPIRICA_METRICS_TOKEN:-}
+    EMPIRICA_ENGINE_WORKERS: ${EMPIRICA_ENGINE_WORKERS:-2}
+    EMPIRICA_JOB_MEMORY_MB: ${EMPIRICA_JOB_MEMORY_MB:-5120}
+    # Only the web container can reach the API, and it passes on the real address.
+    EMPIRICA_TRUSTED_PROXIES: "*"
+  volumes: ["blobs:/data"]
+  restart: unless-stopped
+  read_only: true
+  tmpfs: ["/tmp:size=1g,mode=1777"]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: empirica
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-empirica}
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "empirica"]
+      interval: 5s
+      retries: 20
+    networks: [internal]
+    restart: unless-stopped
+
+  migrate:
+    <<: *app
+    command: ["empirica-server", "migrate"]
+    restart: "no"
+    depends_on:
+      db: {condition: service_healthy}
+    networks: [internal]
+
+  api:
+    <<: *app
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/readyz', timeout=3)"]
+      interval: 10s
+      retries: 10
+      start_period: 10s
+    mem_limit: 1g
+    networks: [internal, edge]
+
+  # Handles untrusted files, so it gets no route to the internet.
+  worker:
+    <<: *app
+    command: ["empirica-worker"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    mem_limit: ${WORKER_MEMORY:-6g}
+    pids_limit: 256
+    networks: [internal]
+
+  web:
+    build: web
+    image: empirica-web:${EMPIRICA_VERSION:-dev}
+    depends_on:
+      api: {condition: service_healthy}
+    ports: ["127.0.0.1:3000:3000"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/sign-in').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      retries: 10
+    networks: [edge]
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+networks:
+  internal: {internal: true}
+  edge: {}
+
+volumes:
+  pgdata: {}
+  blobs: {}

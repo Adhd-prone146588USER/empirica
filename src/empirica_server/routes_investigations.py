@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Annotated, Any
 
 from fastapi import APIRouter, File, HTTPException, Request, Response, UploadFile
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from empirica.repair import REPAIRS
@@ -28,10 +28,11 @@ from empirica_server.deps import (
     Store,
     audit,
     check_job_quota,
+    check_storage_quota,
     owned,
     owned_project,
 )
-from empirica_server.jobs import acquired_blob, chosen_slice, enqueue, ledger_intact
+from empirica_server.jobs import acquired_blob, chosen_slice, enqueue, ledger_intact, next_trial
 from empirica_server.report import markdown_report
 from empirica_server.routes_data import next_version, ready_dataset
 from empirica_server.schemas import (
@@ -112,12 +113,27 @@ def get_investigation(investigation_id: str, db: Db, user: CurrentUser) -> Inves
         experiments=[ExperimentOut.model_validate(e) for e in experiments],
         measurements=[_measurement(db, m, i) for m in measurements],
         job=JobOut.model_validate(job) if job else None,
-        ledger_intact=ledger_intact(db, i) if i.status == "completed" else None)
+        ledger_intact=ledger_intact(db, i) if i.status == "completed" else None,
+        next_trial=next_trial(db, i))
+
+
+def _move(db: Session, i: Investigation, to: str) -> None:
+    """Change the status only if it is still what this request saw.
+
+    Two simultaneous requests can both pass the checks above; only one wins this update.
+    """
+    moved = db.execute(update(Investigation).where(
+        Investigation.id == i.id, Investigation.status == i.status).values(
+            status=to, error=None).execution_options(synchronize_session=False))
+    if moved.rowcount != 1:  # type: ignore[attr-defined]
+        db.rollback()
+        raise HTTPException(409, "the investigation has just changed; reload and try again")
+    db.refresh(i, ["status", "error"])
 
 
 def _run(db: Session, cfg: Config, user: User, i: Investigation) -> None:
     check_job_quota(db, user, cfg)
-    i.status, i.error = "queued", None
+    _move(db, i, "queued")
     enqueue(db, project_id=i.project_id, user_id=user.id, kind="investigate", subject_id=i.id)
 
 
@@ -153,7 +169,7 @@ def retry(investigation_id: str, request: Request, db: Db, user: CurrentUser, cf
         raise HTTPException(409, f"cannot retry an investigation that is {i.status}")
     if i.slice_index is None:
         check_job_quota(db, user, cfg)
-        i.status, i.error = "discovering", None
+        _move(db, i, "discovering")
         enqueue(db, project_id=i.project_id, user_id=user.id, kind="discover", subject_id=i.id)
     else:
         _run(db, cfg, user, i)
@@ -190,8 +206,9 @@ def answer(measurement_id: str, request: Request, db: Db, user: CurrentUser, cfg
            store: Store, file: Annotated[UploadFile, File()]) -> InvestigationOut:
     """Supply a completed template. The investigation resumes where it stopped."""
     m, i = _open_measurement(db, user, measurement_id)
+    left = check_storage_quota(db, user, cfg)
     try:
-        m.answer, _ = store.put(file.file, cfg.max_upload_mb << 20)
+        m.answer, m.answer_bytes = store.put(file.file, min(cfg.max_upload_mb << 20, left))
     except TooLarge as exc:
         raise HTTPException(413, f"file is {exc}") from exc
     m.status, m.answered_at = "submitted", now()
@@ -283,8 +300,9 @@ def verify(investigation_id: str, body: RepairIn, request: Request, db: Db, user
            cfg: Config) -> RepairOut:
     """Judge one repair on data no earlier step has seen.
 
-    Every attempt on the same data makes a false acceptance more likely, so the k-th attempt is
-    tested at level 0.05 / (k (k + 1)). The levels sum to 0.05 however many repairs are tried.
+    Every verification on the same rows makes a false acceptance more likely, so the k-th is
+    tested at level 0.05 / (k (k + 1)). All verifications on this deployment file count, in every
+    investigation of yours. The levels sum to 0.05 however many repairs are tried.
     """
     i = _completed(db, user, investigation_id)
     if body.repair not in REPAIRS:
@@ -297,7 +315,8 @@ def verify(investigation_id: str, body: RepairIn, request: Request, db: Db, user
     check_job_quota(db, user, cfg)
     latest = db.scalar(select(func.max(Repair.attempt)).where(
         Repair.investigation_id == i.id)) or 0
-    r = Repair(investigation_id=i.id, attempt=latest + 1, name=body.repair)
+    r = Repair(investigation_id=i.id, attempt=latest + 1, trial=next_trial(db, i),
+               name=body.repair)
     db.add(r)
     db.flush()
     enqueue(db, project_id=i.project_id, user_id=user.id, kind="verify_repair", subject_id=r.id)

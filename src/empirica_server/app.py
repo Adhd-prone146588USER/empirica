@@ -16,6 +16,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from prometheus_client import CollectorRegistry, Counter, Gauge, Histogram, generate_latest
 from sqlalchemy import func, select, text
+from sqlalchemy.exc import IntegrityError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from empirica import __version__
@@ -25,12 +26,17 @@ from empirica.learner import FAMILIES, available_families
 from empirica.repair import REPAIRS
 from empirica_server import routes_account, routes_data, routes_investigations, routes_monitoring
 from empirica_server.db import Alert, Database, Job
+from empirica_server.limits import BodyLimit
 from empirica_server.logs import configure_logging
 from empirica_server.schemas import Capabilities, Capability, Problem
 from empirica_server.settings import Settings, get_settings
 from empirica_server.storage import open_store
 
 log = logging.getLogger("empirica.api")
+# The interactive API page (development only) loads its scripts from a public CDN.
+DOCS_POLICY = ("default-src 'self'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; "
+               "style-src 'unsafe-inline' https://cdn.jsdelivr.net; "
+               "img-src data: https://fastapi.tiangolo.com")
 Next = Callable[[Request], Awaitable[Response]]
 
 MODALITIES = [
@@ -59,7 +65,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(title="EMPIRICA", version=__version__, lifespan=lifespan,
                   description="Find out why a model fails, by experiment.",
-                  docs_url="/api/docs", openapi_url="/api/openapi.json", redoc_url=None,
+                  docs_url=None if cfg.environment == "production" else "/api/docs",
+                  openapi_url="/api/openapi.json", redoc_url=None,
                   responses={c: {"model": Problem} for c in (401, 403, 404, 409, 422, 429)})
     app.state.settings, app.state.db = cfg, Database(cfg.database_url)
     app.state.store = open_store(cfg)
@@ -76,6 +83,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         start = time.perf_counter()
         response = await call_next(request)
         route = getattr(request.scope.get("route"), "path", "unmatched")
+        if request.url.path == app.docs_url:
+            route = request.url.path
         seconds = time.perf_counter() - start
         requests.labels(request.method, route, response.status_code).inc()
         latency.labels(route).observe(seconds)
@@ -84,8 +93,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response.headers["x-frame-options"] = "DENY"
         response.headers["referrer-policy"] = "no-referrer"
         response.headers["cache-control"] = "no-store"
-        if not route.startswith("/api/docs"):
-            response.headers["content-security-policy"] = "default-src 'none'"
+        response.headers["content-security-policy"] = DOCS_POLICY \
+            if route.startswith("/api/docs") else "default-src 'none'"
         log.info("request", extra={"method": request.method, "route": route,
                                    "status": response.status_code,
                                    "milliseconds": round(seconds * 1000, 1),
@@ -107,6 +116,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         parts = [f"{'.'.join(str(p) for p in e['loc'][1:]) or 'body'}: {e['msg']}"
                  for e in jsonable_encoder(exc.errors(), exclude={"input", "ctx"})]
         return problem(request, 422, "; ".join(parts))
+
+    @app.exception_handler(IntegrityError)
+    async def conflict(request: Request, exc: IntegrityError) -> JSONResponse:
+        log.warning("conflicting change", extra={"request_id": request.state.request_id})
+        return problem(request, 409, "someone changed this at the same time; reload and try again")
 
     @app.exception_handler(Exception)
     async def crash(request: Request, exc: Exception) -> JSONResponse:
@@ -170,4 +184,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     for module in (routes_account, routes_data, routes_investigations, routes_monitoring):
         api.include_router(module.router)
     app.include_router(api)
+    app.add_middleware(BodyLimit, max_upload_bytes=cfg.max_upload_mb << 20)
     return app

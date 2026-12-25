@@ -6,6 +6,7 @@ import hashlib
 import os
 import re
 import tempfile
+from datetime import datetime
 from pathlib import Path
 from typing import Any, BinaryIO, Protocol
 
@@ -29,6 +30,12 @@ class BlobStore(Protocol):
         ...
 
     def read(self, key: str) -> bytes: ...
+
+    def older_than(self, moment: datetime) -> list[str]:
+        """Keys last written before ``moment``."""
+        ...
+
+    def delete(self, key: str) -> None: ...
 
 
 def _check(key: str) -> str:
@@ -79,6 +86,13 @@ class LocalStore:
     def read(self, key: str) -> bytes:
         return self.path(key).read_bytes()
 
+    def older_than(self, moment: datetime) -> list[str]:
+        return [f.name for f in self.root.glob("??/*")
+                if _KEY.fullmatch(f.name) and f.stat().st_mtime < moment.timestamp()]
+
+    def delete(self, key: str) -> None:
+        self.path(key).unlink(missing_ok=True)
+
 
 class S3Store:
     """Any S3-compatible service. Credentials come from the standard AWS environment."""
@@ -102,6 +116,14 @@ class S3Store:
     def read(self, key: str) -> bytes:
         body: bytes = self.client.get_object(Bucket=self.bucket, Key=_check(key))["Body"].read()
         return body
+
+    def older_than(self, moment: datetime) -> list[str]:
+        pages = self.client.get_paginator("list_objects_v2").paginate(Bucket=self.bucket)
+        return [o["Key"] for page in pages for o in page.get("Contents", [])
+                if _KEY.fullmatch(o["Key"]) and o["LastModified"] < moment]
+
+    def delete(self, key: str) -> None:
+        self.client.delete_object(Bucket=self.bucket, Key=_check(key))
 
 
 def open_store(settings: Settings) -> BlobStore:

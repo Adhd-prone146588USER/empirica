@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -11,6 +12,8 @@ import numpy as np
 import pandas as pd
 
 from empirica.types import FloatArray, IntArray
+
+LARGEST = 1e100
 
 
 class DataError(ValueError):
@@ -28,10 +31,20 @@ def read_table(path: Path, limits: Limits | None = None) -> pd.DataFrame:
     """Parse a CSV file strictly: header required, unique names, bounded size."""
     limits = limits or Limits()
     try:
+        with path.open(encoding="utf-8-sig", newline="") as f:
+            rows = (row for row in csv.reader(f) if row)
+            header, first = [c.strip() for c in next(rows, [])], next(rows, [])
+        if len(first) > len(header):
+            # pandas would silently take the first column as row labels and shift the others.
+            raise DataError("rows have more fields than the header has columns")
+        if len(set(header)) < len(header) and all(header):
+            raise DataError("column names must be unique")
         frame = pd.read_csv(path, nrows=limits.max_rows + 1, encoding="utf-8")
     except UnicodeDecodeError as exc:
         raise DataError("the file is not valid UTF-8 text") from exc
-    except (pd.errors.ParserError, pd.errors.EmptyDataError, ValueError) as exc:
+    except DataError:
+        raise
+    except (csv.Error, pd.errors.ParserError, pd.errors.EmptyDataError, ValueError) as exc:
         raise DataError(f"the file could not be read as CSV: {str(exc)[:200]}") from exc
     if len(frame) > limits.max_rows:
         raise DataError(f"the file has more than {limits.max_rows:,} rows")
@@ -46,6 +59,9 @@ def read_table(path: Path, limits: Limits | None = None) -> pd.DataFrame:
         raise DataError(f"column names are limited to {limits.max_name_length} characters")
     if frame.columns.duplicated().any():
         raise DataError("column names must be unique")
+    for name in frame.select_dtypes("number"):
+        if (frame[name].abs() > LARGEST).any():
+            raise DataError(f"column {name!r} holds infinite or absurdly large numbers")
     return frame
 
 
@@ -74,8 +90,9 @@ def profile(frame: pd.DataFrame, target: str | None = None) -> dict[str, Any]:
     if target is not None:
         if target not in frame:
             raise DataError(f"target column {target!r} is not in the file")
-        labels, _ = binary_target(frame[target])
-        y = labels.astype(float)
+        # A batch in which only one outcome occurred is still a valid batch.
+        if frame[target].nunique() != 1 or frame[target].isna().any():
+            y = binary_target(frame[target])[0].astype(float)
     columns = []
     for name in frame.columns:
         s = frame[name]
@@ -122,11 +139,21 @@ def _rate_by_group(s: pd.Series, kind: str, y: FloatArray) -> list[dict[str, Any
     return out
 
 
-def binary_target(s: pd.Series, positive: str | None = None) -> tuple[IntArray, str]:
-    """Map a two-valued column to 0/1. Returns the labels and the positive value."""
+def binary_target(s: pd.Series, positive: str | None = None,
+                  classes: Sequence[str] | None = None) -> tuple[IntArray, str]:
+    """Map a two-valued column to 0/1. Returns the labels and the positive value.
+
+    With ``classes`` already known from training, a sample may contain only one of them.
+    """
     if s.isna().any():
         raise DataError(f"target column {s.name!r} has missing values")
     values = sorted({_label(v) for v in s.unique()})
+    if classes is not None:
+        unknown = sorted(set(values) - set(classes))
+        if unknown or len(classes) != 2:
+            raise DataError(f"target column {s.name!r} has values the model does not know: "
+                            + ", ".join(repr(v[:40]) for v in unknown[:3]))
+        values = sorted(classes)
     if len(values) != 2:
         raise DataError(f"target column {s.name!r} must have exactly 2 values; "
                         f"it has {len(values)}")

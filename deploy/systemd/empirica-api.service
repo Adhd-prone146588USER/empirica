@@ -1,0 +1,19 @@
+[Unit]
+Description=EMPIRICA API
+After=network.target postgresql.service
+
+[Service]
+User=empirica
+EnvironmentFile=/etc/empirica.env
+WorkingDirectory=/var/lib/empirica
+ExecStartPre=/opt/empirica/venv/bin/empirica-server migrate
+ExecStart=/opt/empirica/venv/bin/empirica-server serve --port 8000
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/empirica
+
+[Install]
+WantedBy=multi-user.target

@@ -1,4 +1,4 @@
-"""Operator commands: ``empirica-server migrate | serve | create-user | openapi``."""
+"""Operator commands: ``empirica-server migrate | serve | create-user | collect-garbage``."""
 
 from __future__ import annotations
 
@@ -12,8 +12,10 @@ from alembic import command
 from alembic.config import Config
 
 from empirica_server.db import Database, User
+from empirica_server.garbage import collect
 from empirica_server.security import hash_password
 from empirica_server.settings import Settings, get_settings
+from empirica_server.storage import open_store
 
 
 def alembic_config(settings: Settings) -> Config:
@@ -50,6 +52,7 @@ def main(argv: list[str] | None = None) -> None:
     serve.add_argument("--port", type=int, default=8000)
     user = sub.add_parser("create-user", help="add an account (password from stdin or prompt)")
     user.add_argument("email")
+    sub.add_parser("collect-garbage", help="remove stored files that nothing refers to")
     spec = sub.add_parser("openapi", help="write the OpenAPI document")
     spec.add_argument("output", type=Path)
     args = parser.parse_args(argv)
@@ -58,6 +61,9 @@ def main(argv: list[str] | None = None) -> None:
         migrate(settings)
     elif args.command == "create-user":
         create_user(settings, args.email)
+    elif args.command == "collect-garbage":
+        with Database(settings.database_url).session() as s:
+            print(f"removed {collect(s, open_store(settings))} files")
     elif args.command == "openapi":
         from empirica_server.app import create_app
 
@@ -66,7 +72,8 @@ def main(argv: list[str] | None = None) -> None:
         import uvicorn
 
         uvicorn.run("empirica_server.app:create_app", factory=True, host=args.host,
-                    port=args.port, log_config=None, server_header=False)
+                    port=args.port, log_config=None, server_header=False,
+                    forwarded_allow_ips=settings.trusted_proxies)
 
 
 if __name__ == "__main__":

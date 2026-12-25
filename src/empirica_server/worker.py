@@ -22,13 +22,15 @@ from typing import Any
 from sqlalchemy import or_, select, update
 
 from empirica_server.db import Database, Job, now
-from empirica_server.jobs import KINDS, Context, failed
+from empirica_server.garbage import collect
+from empirica_server.jobs import KINDS, Context, failed, save_checkpoint
 from empirica_server.logs import configure_logging
 from empirica_server.sandbox import Outcome, run_task
 from empirica_server.settings import Settings, get_settings
 from empirica_server.storage import BlobStore, open_store
 
 log = logging.getLogger("empirica.worker")
+CLEANING_SECONDS = 3600
 RETRYABLE = {"internal", "memory"}
 
 
@@ -108,8 +110,8 @@ class Worker:
             state["progress"] = payload
 
         return run_task(plan.task, directory, params, timeout=cfg.job_timeout_seconds,
-                        memory_mb=cfg.job_memory_mb, on_progress=progress, should_stop=beat,
-                        cpu_factor=max(cfg.engine_workers, 1))
+                        processes=cfg.engine_workers if plan.task == "investigate" else 1,
+                        memory_mb=cfg.job_memory_mb, on_progress=progress, should_stop=beat)
 
     def _finish(self, job_id: str, outcome: Outcome, out: Path, seconds: float) -> None:
         with self.db.session() as s:
@@ -126,14 +128,23 @@ class Worker:
                 try:
                     KINDS[job.kind][1](ctx, job, outcome.result, out)
                     job.status, job.error, job.finished_at = "succeeded", None, now()
-                except LookupError as exc:
+                except LookupError as exc:  # the subject was deleted meanwhile
                     s.rollback()
                     job.status, job.error, job.finished_at = "failed", str(exc), now()
+                except Exception:  # never leave the job or its subject hanging
+                    s.rollback()
+                    log.exception("result could not be stored", extra={"job_id": job_id})
+                    failed(ctx, job, Outcome(False, None, "the result could not be stored",
+                                             "data", {}, 0.0, 0.0))
+                    job.status, job.finished_at = "failed", now()
+                    job.error = "the result could not be stored"
             elif retry:
+                save_checkpoint(ctx, job, out)
                 job.status, job.worker, job.lease_until = "queued", None, None
                 if shutting_down:
                     job.attempts -= 1
             else:
+                save_checkpoint(ctx, job, out)
                 failed(ctx, job, outcome)
                 job.status = "cancelled" if outcome.error_kind == "cancelled" else "failed"
                 job.error, job.finished_at = outcome.error, now()
@@ -146,8 +157,13 @@ class Worker:
 
     def run_forever(self) -> None:
         log.info("worker started", extra={"worker": self.name})
+        cleaned = time.monotonic()
         while not self.stopping.is_set():
             try:
+                if time.monotonic() - cleaned > CLEANING_SECONDS:
+                    cleaned = time.monotonic()
+                    with self.db.session() as s:
+                        collect(s, self.store)
                 busy = self.run_once()
             except Exception:
                 log.exception("worker loop error")

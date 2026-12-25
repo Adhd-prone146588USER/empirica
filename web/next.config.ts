@@ -8,8 +8,9 @@ const config: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   experimental: {
-    // Large CSV uploads pass through the rewrite; the API enforces its own limit.
-    proxyClientMaxBodySize: "512mb",
+    // Uploads pass through the rewrite, which holds them in memory. Keep this a little above the
+    // API's own limit, EMPIRICA_MAX_UPLOAD_MB (50 by default).
+    proxyClientMaxBodySize: "52mb",
     proxyTimeout: 120_000,
   },
   async rewrites() {

@@ -16,7 +16,9 @@ from empirica_server.db import (
     AuditEvent,
     Base,
     Dataset,
+    Investigation,
     LoginSession,
+    Measurement,
     Project,
     User,
     now,
@@ -123,7 +125,11 @@ def check_job_quota(db: Session, user: User, cfg: Settings) -> None:
 def check_storage_quota(db: Session, user: User, cfg: Settings) -> int:
     used = db.scalar(select(func.coalesce(func.sum(Dataset.size_bytes), 0)).join(
         Project, Project.id == Dataset.project_id).where(Project.owner_id == user.id)) or 0
-    left = cfg.max_storage_mb_per_user * (1 << 20) - int(used)
+    answers = db.scalar(select(func.coalesce(func.sum(Measurement.answer_bytes), 0)).join(
+        Investigation, Investigation.id == Measurement.investigation_id).join(
+            Project, Project.id == Investigation.project_id).where(
+                Project.owner_id == user.id)) or 0
+    left = cfg.max_storage_mb_per_user * (1 << 20) - int(used) - int(answers)
     if left <= 0:
         raise HTTPException(413, "storage quota is used up; delete datasets to continue")
     return left

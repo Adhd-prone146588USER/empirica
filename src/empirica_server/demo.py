@@ -51,7 +51,7 @@ def create(db: Session, store: BlobStore, user: User) -> Project:
     world = World(next(s for s in SCENARIOS if s.name == SCENARIO), SEED)
     rng = np.random.default_rng([SEED, 77])
     train = world.sample(rng, 4000, training=True)
-    deploy = world.sample(rng, 6250, training=False)
+    deploy = world.sample(rng, 12_500, training=False)
     later = world.sample(rng, 1500, training=False)
     drifted = world.sample(rng, 1500, training=False)
     reserve = world.sample(rng, 1500, training=True, only=world.where)

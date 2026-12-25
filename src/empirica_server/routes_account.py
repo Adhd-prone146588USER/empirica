@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 from fastapi import APIRouter, HTTPException, Request, Response
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, select
 
 from empirica_server.db import ApiKey, AuditEvent, LoginSession, User, now
 from empirica_server.deps import COOKIE, Config, CurrentUser, Db, audit
@@ -60,13 +60,18 @@ def register(body: Registration, request: Request, response: Response, db: Db,
 @router.post("/auth/login")
 def login(body: Credentials, request: Request, response: Response, db: Db,
           cfg: Config) -> UserOut:
-    """Sign in with email and password. Repeated failures are throttled per account."""
+    """Sign in with email and password.
+
+    Failures are throttled per account and address, so a stranger cannot lock the owner out from
+    elsewhere. A ten times higher limit per account slows guessing from many addresses.
+    """
     email = body.email.lower()
     since = now() - timedelta(minutes=cfg.login_window_minutes)
-    failures = db.scalar(select(func.count()).select_from(AuditEvent).where(
+    address = request.client.host if request.client else None
+    recent = list(db.scalars(select(AuditEvent.address).where(
         AuditEvent.action == "account.login_failed", AuditEvent.subject == email,
-        AuditEvent.created_at > since)) or 0
-    if failures >= cfg.login_attempts:
+        AuditEvent.created_at > since).limit(10 * cfg.login_attempts)))
+    if len(recent) >= 10 * cfg.login_attempts or recent.count(address) >= cfg.login_attempts:
         raise HTTPException(429, "too many failed attempts; try again later")
     user = db.scalar(select(User).where(User.email == email))
     good = verify_password(body.password, user.password_hash if user else DUMMY_HASH)

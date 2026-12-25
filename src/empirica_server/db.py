@@ -176,6 +176,7 @@ class Measurement(_Row, Base):
     count: Mapped[int]
     template: Mapped[str | None] = mapped_column(String(64))
     answer: Mapped[str | None] = mapped_column(String(64))
+    answer_bytes: Mapped[int] = mapped_column(default=0)
     answered_at: Mapped[datetime | None]
 
 
@@ -185,6 +186,9 @@ class Repair(_Row, Base):
     investigation_id: Mapped[str] = mapped_column(
         ForeignKey("investigations.id", ondelete="CASCADE"), index=True)
     attempt: Mapped[int]  # 0 holds the ranking; 1, 2, ... are verification attempts
+    # Place among all verifications on the same verification rows, in any investigation. It sets
+    # the significance level; see jobs.trial_alpha.
+    trial: Mapped[int] = mapped_column(default=0)
     name: Mapped[str] = mapped_column(String(40))
     status: Mapped[str] = mapped_column(String(20), default="processing")
     error: Mapped[str | None] = mapped_column(Text)

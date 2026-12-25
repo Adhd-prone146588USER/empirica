@@ -378,14 +378,14 @@ function Evaluations({ pid, model, datasets, positive }: { pid: string; model: M
   const compare = [...(model.metrics ? [`m:${model.id}`] : []), ...ready.map((e) => `e:${model.id}:${e.id}`)];
   return (
     <>
-      <Section title="Other datasets" note="Scores this model on labelled data it was not trained on."
+      <Section title="Other datasets" note="Scores this model on other labelled data."
         actions={compare.length > 1 && <Link href={`/projects/${pid}/models/compare?items=${compare.join(",")}`}>Compare side by side</Link>}>
         <div className="stack-lg">
           <Load query={evaluations}>{(rows) => rows.length ? (
             <div className="scroll"><table>
               <thead><tr><th>Dataset</th><th>Status</th><th className="num">Error rate</th><th className="num">ROC AUC</th><th className="num">Calibration error</th><th className="num">Rows</th><th /></tr></thead>
               <tbody aria-live="polite">{rows.map((e) => (
-                <tr key={e.id}><th scope="row">{e.dataset_name}{e.error && <p className="fine cell-note">{e.error}</p>}</th><td><StatusMark status={e.status} /></td>
+                <tr key={e.id}><th scope="row">{e.dataset_name}{e.result?.source && <p className="fine cell-note">Measured on {e.result.source}.</p>}{e.error && <p className="fine cell-note">{e.error}</p>}</th><td><StatusMark status={e.status} /></td>
                   <td className="num">{percent(e.result?.error_rate)}</td><td className="num">{fixed(e.result?.auc)}</td><td className="num">{fixed(e.result?.calibration_error)}</td><td className="num">{integer(e.result?.n)}</td>
                   <td>{e.result && <Button kind="text" aria-expanded={open === e.id} onClick={() => setOpen(open === e.id ? null : e.id)}>{open === e.id ? "Hide charts" : "Show charts"}<span className="sr"> for {e.dataset_name}</span></Button>}</td></tr>
               ))}</tbody></table></div>

@@ -286,13 +286,26 @@ def _wrong(p: FloatArray, y: IntArray) -> FloatArray:
     return np.asarray((p > 0.5).astype(np.int64) != y, dtype=np.float64)
 
 
+MIN_GROUP = 30
+
+
 def audit_groups(x: FloatArray, where: Slice) -> dict[str, np.ndarray]:
-    """Groups fixed before results are seen: everything, non-slice rows, feature halves."""
+    """Groups fixed before results are seen: everything, non-slice rows, feature halves.
+
+    When the median is also the maximum (a mostly-1 indicator), the split is below against at the
+    maximum. Halves with fewer than ``MIN_GROUP`` rows cannot show or exclude harm, and are left
+    out; their rows still count in ``overall``.
+    """
     inside = where.mask(x)
     groups = {"overall": np.ones(len(x), dtype=bool), "outside_slice": ~inside}
     for j in range(x.shape[1]):
         cut = np.median(x[:, j])
-        groups[f"x{j}_low"], groups[f"x{j}_high"] = x[:, j] <= cut, x[:, j] > cut
+        high = x[:, j] > cut
+        if not high.any():
+            high = x[:, j] >= cut
+        for side, mask in (("low", ~high), ("high", high)):
+            if mask.sum() >= MIN_GROUP:
+                groups[f"x{j}_{side}"] = mask
     return groups
 
 

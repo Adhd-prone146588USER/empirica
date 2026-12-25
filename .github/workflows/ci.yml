@@ -1,18 +1,85 @@
 name: ci
 on: [push, pull_request]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  test:
+  python:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
+      fail-fast: false
       matrix:
         python: ["3.11", "3.13"]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: {POSTGRES_PASSWORD: test}
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env: {OMP_NUM_THREADS: "1"}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python }}
-      - run: pip install -e ".[dev]"
+        with: {python-version: "${{ matrix.python }}", cache: pip}
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -e ".[dev,server,s3]"
       - run: ruff check .
       - run: mypy
       - run: pytest -q
+      - name: Platform tests on PostgreSQL
+        run: pytest -q tests/server
+        env:
+          EMPIRICA_TEST_DATABASE_URL: postgresql+psycopg://postgres:test@localhost/postgres
+      - name: The API description is up to date
+        run: empirica-server openapi /tmp/openapi.json && diff /tmp/openapi.json docs/api/openapi.json
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults: {run: {working-directory: web}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json}
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: The API types are up to date
+        run: npm run types && git diff --exit-code src/lib/schema.d.ts
+
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: pip install pip-audit ".[server,s3]"
+      - run: pip-audit --skip-editable
+      - run: npm audit --omit=dev --audit-level=high
+        working-directory: web
+
+  # The whole platform in containers, driven through a browser.
+  containers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up -d --build --wait --wait-timeout 300
+      - uses: actions/setup-node@v4
+        with: {node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json}
+      - run: npm ci && npx playwright install --with-deps chrome
+        working-directory: web
+      - run: npx playwright test
+        working-directory: web
+        env: {E2E_BASE_URL: "http://127.0.0.1:3000"}
+      - name: Backup
+        run: deploy/backup.sh /tmp/backup
+      - if: failure()
+        run: docker compose logs --tail 200

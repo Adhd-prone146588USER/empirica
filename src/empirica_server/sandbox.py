@@ -62,8 +62,12 @@ def _environment(directory: Path) -> dict[str, str]:
 
 def run_task(task: str, directory: Path, params: dict[str, Any], *, timeout: float,
              memory_mb: int, on_progress: Callable[[dict[str, Any]], None],
-             should_stop: Callable[[], bool], cpu_factor: int = 1) -> Outcome:
-    """Execute ``task`` on the files in ``directory`` and wait for it."""
+             should_stop: Callable[[], bool], processes: int = 1) -> Outcome:
+    """Execute ``task`` on the files in ``directory`` and wait for it.
+
+    ``memory_mb`` is for the whole job. The kernel limit is per process, so a task that starts
+    ``processes`` helpers gives each of them, and itself, an equal part.
+    """
     (directory / "params.json").write_text(json.dumps(params))
     read_end, write_end = os.pipe()
     started = time.monotonic()
@@ -71,7 +75,8 @@ def run_task(task: str, directory: Path, params: dict[str, Any], *, timeout: flo
         [sys.executable, "-m", "empirica_server.sandbox", task, str(directory), str(write_end)],
         env=_environment(directory), cwd=directory, pass_fds=(write_end,),
         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
-        preexec_fn=_limits(memory_mb, int(timeout) * cpu_factor + 30))
+        preexec_fn=_limits(memory_mb // (processes + 1 if processes > 1 else 1),
+                           int(timeout) + 30))
     os.close(write_end)
     os.set_blocking(read_end, False)
     assert process.stderr is not None
@@ -98,6 +103,8 @@ def run_task(task: str, directory: Path, params: dict[str, Any], *, timeout: flo
                                 on_progress(message["payload"])
                             else:
                                 final = message
+                if _exited(process.pid):
+                    _kill(process)  # helpers that outlive it would hold the pipes open
                 if stopped is None:
                     if time.monotonic() - started > timeout:
                         stopped = "timeout"
@@ -126,6 +133,11 @@ def run_task(task: str, directory: Path, params: dict[str, Any], *, timeout: flo
             "memory": f"needed more than {memory_mb} MB of memory",
             "internal": "the task ended unexpectedly"}[kind]
     return Outcome(False, None, text, kind, {"stderr": errors.decode(errors="replace")}, *used)
+
+
+def _exited(pid: int) -> bool:
+    """Has the process ended? Leaves it to be reaped later."""
+    return os.waitid(os.P_PID, pid, os.WEXITED | os.WNOHANG | os.WNOWAIT) is not None
 
 
 def _kill(process: subprocess.Popen[bytes]) -> None:

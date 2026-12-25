@@ -51,6 +51,7 @@ from empirica.tabular import (
     DataError,
     Encoder,
     Limits,
+    _label,
     binary_target,
     profile,
     read_table,
@@ -60,7 +61,19 @@ from empirica.types import FloatArray, IntArray, SiteData, Slice
 
 Emit = Callable[[str, dict[str, Any]], None]
 Params = dict[str, Any]
+MISSING = "MISSING"  # what a person writes for a value the source does not have
 SPLIT = {"search": 0.30, "experiment": 0.40, "verify": 0.30}
+
+
+def _unused(name: str, taken: set[str]) -> str:
+    while name in taken:
+        name = f"empirica_{name}"
+    return name
+
+
+def _read_answer(path: Path, limits: Limits) -> pd.DataFrame:
+    """A filled-in template, with the spreadsheet guard removed."""
+    return read_table(path, limits).map(_undo_defuse).rename(columns=_undo_defuse)
 
 
 class Inputs:
@@ -84,7 +97,8 @@ class Inputs:
     def labels(self, frame: pd.DataFrame) -> IntArray:
         if self.spec["target"] not in frame:
             raise DataError(f"target column {self.spec['target']!r} is missing")
-        return binary_target(frame[self.spec["target"]], self.spec["positive"])[0]
+        return binary_target(frame[self.spec["target"]], self.spec["positive"],
+                             self.spec.get("classes"))[0]
 
     @cached_property
     def train(self) -> tuple[FloatArray, IntArray]:
@@ -110,6 +124,19 @@ class Inputs:
         return self.encoder.transform(frame), self.labels(frame)
 
     @cached_property
+    def row_key(self) -> str:
+        """Name of the row number column in templates; never the name of a user's column."""
+        return _unused("row_id", {*self.training.columns, *self.deployment.columns})
+
+    @cached_property
+    def recorded(self) -> str:
+        """Prefix for the recorded values shown in a re-measurement template."""
+        names, prefix = set(self.deployment.columns), "recorded "
+        while any(prefix + str(f) in names for f in self.spec["features"]):
+            prefix = "as " + prefix
+        return prefix
+
+    @cached_property
     def site_data(self) -> SiteData:
         return SiteData(*self.train, *self.deploy("experiment"))
 
@@ -124,25 +151,25 @@ class UploadedSite:
         if experiment not in self.answers:
             raise MeasurementRequired(experiment, tuple(int(r) for r in rows), count)
         try:
-            frame = read_table(self.inputs.directory / f"answer_{experiment}.csv",
-                               self.inputs.limits)
+            frame = _read_answer(self.inputs.directory / f"answer_{experiment}.csv",
+                                 self.inputs.limits)
         except DataError as exc:
             raise MeasurementRejected(experiment, str(exc)) from exc
-        frame = frame.map(_undo_defuse).rename(columns=_undo_defuse)
         if experiment == "acquire_train":
             if len(frame) < count:
                 raise MeasurementRejected(
                     experiment, f"{count} new rows are needed; the file has {len(frame)}")
             return frame.iloc[:count]
-        if "row_id" not in frame:
-            raise MeasurementRejected(experiment, "the file needs a row_id column")
-        if frame["row_id"].duplicated().any():
-            raise MeasurementRejected(experiment, "row_id values must be unique")
-        missing = set(rows.tolist()) - set(frame["row_id"].tolist())
+        key = self.inputs.row_key
+        if key not in frame:
+            raise MeasurementRejected(experiment, f"the file needs a {key} column")
+        if frame[key].duplicated().any():
+            raise MeasurementRejected(experiment, f"{key} values must be unique")
+        missing = set(rows.tolist()) - set(frame[key].tolist())
         if missing:
             raise MeasurementRejected(
                 experiment, f"{len(missing)} requested rows are missing, e.g. {min(missing)}")
-        return frame.set_index("row_id").loc[rows]
+        return frame.set_index(key).loc[rows]
 
     def audit_training_labels(self, rows: IntArray) -> IntArray:
         frame = self._answer("audit_labels", rows, len(rows))
@@ -159,10 +186,29 @@ class UploadedSite:
 
     def remeasure_deployment(self, rows: IntArray) -> FloatArray:
         frame = self._answer("remeasure", rows, len(rows))
+        self._check_filled(frame, rows)
         try:
             return self.inputs.encoder.transform(frame)
         except DataError as exc:
             raise MeasurementRejected("remeasure", str(exc)) from exc
+
+    def _check_filled(self, frame: pd.DataFrame, rows: IntArray) -> None:
+        """An empty cell means "not filled in". Read as a value it would look like corruption."""
+        inputs = self.inputs
+        recorded = inputs.deployment.iloc[inputs.splits["experiment"][rows]]
+        for f in inputs.spec["features"]:
+            if f not in frame:
+                raise MeasurementRejected("remeasure", f"the file needs a {f!r} column")
+            truly_missing = frame[f].map(lambda v: isinstance(v, str) and v.strip() == MISSING)
+            blank = frame[f].isna().to_numpy() & recorded[f].notna().to_numpy()
+            if blank.any():
+                raise MeasurementRejected(
+                    "remeasure", f"{int(blank.sum())} cells of {f!r} are empty. Fill in every "
+                    f"cell, and write {MISSING} where the source really has no value")
+            if truly_missing.any():
+                values = frame[f].mask(truly_missing)
+                numeric = pd.api.types.is_numeric_dtype(inputs.training[f])
+                frame[f] = pd.to_numeric(values, errors="coerce") if numeric else values
 
     def acquire_training(self, where: Slice, n: int) -> tuple[FloatArray, IntArray]:
         frame = self._answer("acquire_train", np.empty(0, dtype=np.int64), n)
@@ -246,7 +292,8 @@ def train_model(directory: Path, params: Params, emit: Emit, out: Path) -> Param
     features = spec.get("features") or [c for c in raw.columns if c != spec["target"]]
     if spec["target"] in features:
         raise DataError("the target cannot also be a feature")
-    spec = {**spec, "positive": positive, "features": features}
+    classes = sorted({_label(v) for v in raw[spec["target"]].unique()})
+    spec = {**spec, "positive": positive, "classes": classes, "features": features}
     inputs = Inputs(directory, spec, limits)
     x, y = inputs.train
     fold = np.random.default_rng(0).integers(0, 3, len(y))
@@ -266,7 +313,7 @@ def _acquired(directory: Path, inputs: Inputs) -> tuple[FloatArray, IntArray] | 
     path = directory / "answer_acquire_train.csv"
     if not path.exists():
         return None
-    frame = read_table(path, inputs.limits).iloc[:Workbench.ACQUIRE_ROWS]
+    frame = _read_answer(path, inputs.limits).iloc[:Workbench.ACQUIRE_ROWS]
     return inputs.encoder.transform(frame), inputs.labels(frame)
 
 
@@ -290,8 +337,10 @@ def evaluate_model(directory: Path, params: Params, emit: Emit, out: Path) -> Pa
         return {"result": classification_report(p, y, x, names)}
     inputs, model = _predictor(directory, params)
     x = inputs.encoder.transform(frame)
-    return {"result": classification_report(model.proba(x), inputs.labels(frame), x,
-                                            inputs.encoder.names)}
+    result = classification_report(model.proba(x), inputs.labels(frame), x, inputs.encoder.names)
+    if params["in_sample"]:
+        result["source"] = "data the model was fitted on, so the error is too low"
+    return {"result": result}
 
 
 def _external(frame: pd.DataFrame, spec: Params
@@ -304,7 +353,10 @@ def _external(frame: pd.DataFrame, spec: Params
     p = pd.to_numeric(frame[column], errors="coerce")
     if p.isna().any() or (p < 0).any() or (p > 1).any():
         raise DataError(f"column {column!r} must hold probabilities between 0 and 1")
-    y, _ = binary_target(frame[target], spec.get("positive"))
+    positive = spec.get("positive")
+    # Without a training set the classes are only known when they are plain 0 and 1.
+    plain = {_label(v) for v in frame[target].unique()} <= {"0", "1"} and positive in (None, "1")
+    y, _ = binary_target(frame[target], "1" if plain else positive, ("0", "1") if plain else None)
     encoder = Encoder.fit(frame, [c for c in frame.columns if c not in (column, target)])
     return p.to_numpy(dtype=float), y, encoder.transform(frame), encoder.names
 
@@ -384,13 +436,13 @@ def _template(site: UploadedSite, request: MeasurementRequired, where: Slice, ou
     if request.experiment == "audit_labels":
         source = np.array(request.rows)
         frame = inputs.training.iloc[source].drop(columns=[target]).copy()
-        frame.insert(0, "row_id", list(request.rows))
+        frame.insert(0, inputs.row_key, list(request.rows))
         frame[target] = ""
     elif request.experiment == "remeasure":
         source = inputs.splits["experiment"][list(request.rows)]
         raw = inputs.deployment.iloc[source]
-        frame = raw.drop(columns=[target]).rename(columns={f: f"recorded {f}" for f in features})
-        frame.insert(0, "row_id", list(request.rows))
+        frame = raw[features].rename(columns={f: inputs.recorded + f for f in features})
+        frame.insert(0, inputs.row_key, list(request.rows))
         for f in features:
             frame[f] = ""
     else:
@@ -515,6 +567,11 @@ def monitor_batch(directory: Path, params: Params, emit: Emit, out: Path) -> Par
             wrong_ref, wrong_new = (wrong_predictions(model.proba(encoder.transform(f)),
                                                       inputs.labels(f))
                                     for f in (reference, batch))
+    if params["held_out_only"]:
+        # The repair was fitted on part of this file; only the verification rows are untouched.
+        rows = inputs.splits["verify"]
+        reference = reference.iloc[rows]
+        wrong_ref = wrong_ref[rows] if wrong_ref is not None else None
     sources = {c.source for c in encoder.columns}
     config = MonitorConfig(**params.get("config", {}))
     result = compare_batch(

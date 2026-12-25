@@ -14,7 +14,7 @@ from sqlalchemy import select
 
 from empirica_server import sandbox
 from empirica_server.db import Base, Experiment, Job, now
-from empirica_server.jobs import attempt_alpha
+from empirica_server.jobs import trial_alpha
 from empirica_server.settings import Settings
 from empirica_server.storage import LocalStore, S3Store, TooLarge
 from empirica_server.tasks import _defuse, _undo_defuse
@@ -166,9 +166,9 @@ def test_migrations_match_the_models(platform):
         assert compare_metadata(context, Base.metadata) == []
 
 
-def test_repair_attempts_share_one_error_budget():
-    assert attempt_alpha(1) == 0.025
-    assert sum(attempt_alpha(k) for k in range(1, 5000)) < 0.05
+def test_repair_trials_share_one_error_budget():
+    assert trial_alpha(1) == 0.025
+    assert sum(trial_alpha(k) for k in range(1, 5000)) < 0.05
 
 
 @pytest.fixture

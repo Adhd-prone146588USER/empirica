@@ -92,6 +92,9 @@ export async function download(path: string, fallbackName: string): Promise<void
 
 /** Only same-site paths may be used as a return address after signing in. */
 export function safeReturnPath(value: string | null | undefined): string {
-  if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes("\\")) return "/";
-  return value.startsWith("/sign-in") ? "/" : value;
+  if (!value?.startsWith("/")) return "/";
+  // Resolve it exactly as the browser would: it drops tabs and newlines, so "/\t/host" is "//host".
+  const url = new URL(value, "http://this.site");
+  if (url.origin !== "http://this.site" || url.pathname.startsWith("//")) return "/";
+  return url.pathname.startsWith("/sign-in") ? "/" : url.pathname + url.search + url.hash;
 }

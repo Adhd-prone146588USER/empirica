@@ -24,6 +24,7 @@ from empirica_server.db import (
     Model,
     Monitor,
     MonitorBatch,
+    Project,
     Repair,
     now,
 )
@@ -96,7 +97,10 @@ def _model_done(ctx: Context, job: Job, r: dict[str, Any], out: Path) -> None:
 def _evaluation(ctx: Context, job: Job) -> Plan:
     e = get(ctx.db, Evaluation, job.subject_id)
     m = get(ctx.db, Model, e.model_id)
-    return Plan("evaluate_model", {"kind": m.kind, "spec": m.spec},
+    fitted = {get(ctx.db, Dataset, k).blob for k in (
+        m.training_dataset_id, m.spec.get("deployment_dataset_id")) if k}
+    seen = m.kind in ENGINE_KINDS and get(ctx.db, Dataset, e.dataset_id).blob in fitted
+    return Plan("evaluate_model", {"kind": m.kind, "spec": m.spec, "in_sample": seen},
                 {**model_files(ctx, m), "data.csv": get(ctx.db, Dataset, e.dataset_id).blob})
 
 
@@ -175,16 +179,25 @@ def _store_file(ctx: Context, path: Path) -> str:
         return ctx.store.put(f, 1 << 30)[0]
 
 
+def save_checkpoint(ctx: Context, job: Job, out: Path) -> None:
+    """Keep finished simulations, also when the job failed, timed out or was cancelled."""
+    saved = out / "checkpoint.npz"
+    i = ctx.db.get(Investigation, job.subject_id) if job.kind == "investigate" else None
+    if i is not None and saved.exists():
+        i.checkpoint = _store_file(ctx, saved)
+
+
 def _investigate_done(ctx: Context, job: Job, r: dict[str, Any], out: Path) -> None:
     i = get(ctx.db, Investigation, job.subject_id)
-    saved = out / "checkpoint.npz"
-    if saved.exists():
-        i.checkpoint = _store_file(ctx, saved)
+    save_checkpoint(ctx, job, out)
     if "measurement" in r:
         need = r["measurement"]
-        ctx.db.add(Measurement(investigation_id=i.id, experiment=need["experiment"],
-                               rows=need["rows"], count=need["count"],
-                               template=_store_file(ctx, out / need["template"])))
+        m = ctx.db.scalar(select(Measurement).where(
+            Measurement.investigation_id == i.id, Measurement.experiment == need["experiment"]))
+        m = m or Measurement(investigation_id=i.id, experiment=need["experiment"])
+        m.rows, m.count, m.status, m.answer = need["rows"], need["count"], "open", None
+        m.template = _store_file(ctx, out / need["template"])
+        ctx.db.add(m)
         i.status = "awaiting_measurement"
         return
     for old in ctx.db.scalars(select(Experiment).where(Experiment.investigation_id == i.id)):
@@ -241,20 +254,42 @@ def _rank(ctx: Context, job: Job) -> Plan:
     return _repair_plan(ctx, job, "rank_repairs", {"relevant": relevant})
 
 
-def attempt_alpha(attempt: int, total: float = 0.05) -> float:
-    """Error budget for the k-th repair verified on the same data. Sums to ``total``."""
-    return total / (attempt * (attempt + 1))
+def trial_alpha(trial: int, total: float = 0.05) -> float:
+    """Error budget for the k-th repair verified on the same rows. Sums to ``total``."""
+    return total / (trial * (trial + 1))
+
+
+def next_trial(db: Session, i: Investigation) -> int:
+    """Count verifications on this deployment file in all of the owner's investigations.
+
+    The split into parts depends only on the file, so a second investigation, another project or
+    a re-upload of the same file all reuse the same verification rows.
+    """
+    owner = select(Project.owner_id).where(Project.id == i.project_id).scalar_subquery()
+    blob = select(Dataset.blob).where(Dataset.id == i.deployment_dataset_id).scalar_subquery()
+    latest = db.scalar(select(func.max(Repair.trial)).join(
+        Investigation, Investigation.id == Repair.investigation_id).join(
+            Dataset, Dataset.id == Investigation.deployment_dataset_id).join(
+                Project, Project.id == Investigation.project_id).where(
+                    Project.owner_id == owner, Dataset.blob == blob))
+    return (latest or 0) + 1
 
 
 def _verify(ctx: Context, job: Job) -> Plan:
     r = get(ctx.db, Repair, job.subject_id)
     return _repair_plan(ctx, job, "verify_repair",
-                        {"repair": r.name, "alpha": attempt_alpha(r.attempt)})
+                        {"repair": r.name, "alpha": trial_alpha(r.trial)})
 
 
 def _repair_done(ctx: Context, job: Job, r: dict[str, Any], out: Path) -> None:
     row = get(ctx.db, Repair, job.subject_id)
     row.result, row.status, row.error = r["result"], "ready", None
+
+
+def _seen(ctx: Context, m: Model, dataset_id: str) -> bool:
+    """Was a repaired model partly fitted on this file?"""
+    return m.kind == "repaired" and get(ctx.db, Dataset, dataset_id).blob == get(
+        ctx.db, Dataset, m.spec["deployment_dataset_id"]).blob
 
 
 def _batch(ctx: Context, job: Job) -> Plan:
@@ -266,8 +301,11 @@ def _batch(ctx: Context, job: Job) -> Plan:
             Investigation.model_id == m.id, Investigation.slice_index.is_not(None))):
         finding = (i.discovery or {})["findings"][i.slice_index or 0]
         watched[finding["description"]] = finding["conditions"]
+    if m.kind == "repaired":
+        watched["the repaired slice"] = m.spec["slice"]
     return Plan("monitor_batch", {"kind": m.kind, "spec": m.spec, "config": monitor.config,
-                                  "slices": watched if m.kind in ENGINE_KINDS else {}},
+                                  "slices": watched if m.kind in ENGINE_KINDS else {},
+                                  "held_out_only": _seen(ctx, m, monitor.reference_dataset_id)},
                 {**model_files(ctx, m),
                  "reference.csv": get(ctx.db, Dataset, monitor.reference_dataset_id).blob,
                  "data.csv": get(ctx.db, Dataset, b.dataset_id).blob})

@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     secure_cookies: bool = False
     login_attempts: int = 10
     login_window_minutes: int = 15
+    # Addresses whose X-Forwarded-For header is believed; "*" only if nothing else can connect.
+    trusted_proxies: str = "127.0.0.1"
     metrics_token: str = ""
 
     max_upload_mb: int = 50
@@ -34,7 +36,7 @@ class Settings(BaseSettings):
     max_active_jobs_per_user: int = 4
 
     job_timeout_seconds: int = 3600
-    job_memory_mb: int = 4096
+    job_memory_mb: int = 4096  # shared by all processes of one job
     job_max_attempts: int = 2
     job_lease_seconds: int = 60
     engine_workers: int = 1

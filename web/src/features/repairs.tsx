@@ -48,7 +48,7 @@ function Lab({ pid, d }: { pid: string; d: InvestigationDetail }) {
                   {ranked?.status === "processing" && <Loading what="Building and estimating every repair" />}
                   {ranked && (ranked.status === "failed" || ranked.status === "cancelled") && <Notice tone="bad" title="The ranking did not finish"><p>{ranked.error ?? "It was cancelled."}</p><Button busy={rank.isPending} onClick={() => rank.mutate()}>Rank again</Button></Notice>}
                   {rank.error && <ErrorNote error={rank.error} />}
-                  {candidates && <Candidates investigation={d.id} candidates={candidates} attempts={attempts} />}
+                  {candidates && <Candidates investigation={d.id} candidates={candidates} attempts={attempts} next={d.next_trial} />}
                 </div>
               </Section>
               {[...attempts].reverse().map((r) => <Attempt key={r.id} r={r} root={root} />)}
@@ -60,9 +60,8 @@ function Lab({ pid, d }: { pid: string; d: InvestigationDetail }) {
   );
 }
 
-function Candidates({ investigation, candidates, attempts }: { investigation: string; candidates: RepairCandidate[]; attempts: Repair[] }) {
+function Candidates({ investigation, candidates, attempts, next }: { investigation: string; candidates: RepairCandidate[]; attempts: Repair[]; next: number }) {
   const verify = useSend<string, Repair>((repair) => ({ path: `/investigations/${investigation}/repairs`, json: { repair } }));
-  const next = attempts.reduce((m, r) => Math.max(m, r.attempt), 0) + 1;
   const running = attempts.some((r) => r.status === "processing");
   const domain: [number, number] = [Math.min(-0.02, ...candidates.map((c) => c.slice_gain_low)), Math.max(0.02, ...candidates.map((c) => c.slice_gain)) * 1.05];
   return (
@@ -91,9 +90,9 @@ function Candidates({ investigation, candidates, attempts }: { investigation: st
       </table></div>
       {verify.error && <ErrorNote error={verify.error} />}
       <div className="prose stack">
-        <p>{next === 1 ? "The first verification" : `The next verification, attempt ${next},`} is tested at level {fixed(attemptLevel(next), 4)}. Trying many repairs on the same rows makes a lucky pass more likely, so each attempt must clear a stricter test than the last. All attempts together stay within 0.05.</p>
-        <details className="more"><summary>Levels of the first five attempts</summary>
-          <table className="narrow"><thead><tr><th>Attempt</th><th className="num">Level</th></tr></thead><tbody>{[1, 2, 3, 4, 5].map((k) => <tr key={k}><th scope="row">{k}{k === next && " (next)"}</th><td className="num">{fixed(attemptLevel(k), 4)}</td></tr>)}</tbody></table>
+        <p>{next === 1 ? "The first verification" : `The next verification will be number ${next} on these rows and`} is tested at level {fixed(attemptLevel(next), 4)}. Trying many repairs on the same rows makes a lucky pass more likely, so each attempt must clear a stricter test than the last. All verifications on this deployment file count, also from your other investigations. Together they stay within 0.05.</p>
+        <details className="more"><summary>Levels of the first five verifications</summary>
+          <table className="narrow"><thead><tr><th>Verification</th><th className="num">Level</th></tr></thead><tbody>{[1, 2, 3, 4, 5].map((k) => <tr key={k}><th scope="row">{k}{k === next && " (next)"}</th><td className="num">{fixed(attemptLevel(k), 4)}</td></tr>)}</tbody></table>
         </details>
       </div>
     </>

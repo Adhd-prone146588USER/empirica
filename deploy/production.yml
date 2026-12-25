@@ -1,0 +1,27 @@
+# docker compose -f docker-compose.yml -f deploy/production.yml up -d --build
+# Needs a .env file; see .env.example. Caddy obtains the HTTPS certificate by itself.
+x-required: &required
+  EMPIRICA_ENVIRONMENT: production
+  EMPIRICA_DATABASE_URL: postgresql+psycopg://empirica:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db/empirica
+  EMPIRICA_SECURE_COOKIES: "true"
+  EMPIRICA_METRICS_TOKEN: ${EMPIRICA_METRICS_TOKEN:?set EMPIRICA_METRICS_TOKEN}
+  EMPIRICA_ALLOW_SIGNUP: ${EMPIRICA_ALLOW_SIGNUP:-false}
+
+services:
+  db:
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+  migrate: {environment: *required}
+  api: {environment: *required}
+  worker: {environment: *required}
+  proxy:
+    image: caddy:2-alpine
+    command: ["caddy", "reverse-proxy", "--from", "${EMPIRICA_DOMAIN:?set EMPIRICA_DOMAIN}", "--to", "web:3000"]
+    ports: ["80:80", "443:443"]
+    volumes: ["caddy:/data"]
+    depends_on: [web]
+    networks: [edge]
+    restart: unless-stopped
+
+volumes:
+  caddy: {}

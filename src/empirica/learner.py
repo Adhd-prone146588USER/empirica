@@ -167,7 +167,7 @@ def learner_from_dict(payload: dict[str, Any]) -> Learner:
     """Build a recipe from untrusted JSON, rejecting unknown keys and extreme values."""
     values = dict(payload)
     family = values.pop("family", None)
-    if family not in FAMILIES:
+    if not isinstance(family, str) or family not in FAMILIES:
         raise ValueError(f"unknown model family {family!r}; choose from {sorted(FAMILIES)}")
     if not available_families()[family]:
         raise ValueError(f"model family {family!r} needs an optional dependency that is missing")

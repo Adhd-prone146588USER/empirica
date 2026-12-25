@@ -1,0 +1,17 @@
+[Unit]
+Description=EMPIRICA web application
+After=empirica-api.service
+
+[Service]
+User=empirica
+Environment=PORT=3000 HOSTNAME=127.0.0.1 NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
+WorkingDirectory=/opt/empirica/web
+ExecStart=/usr/bin/node server.js
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

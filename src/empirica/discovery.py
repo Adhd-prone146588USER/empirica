@@ -29,6 +29,7 @@ class DiscoveryConfig:
     max_candidates: int = 3
     max_overlap: float = 0.5
     alpha: float = 0.05
+    max_features: int = 60  # wider data is screened first; see _screen
 
 
 @dataclass(frozen=True)
@@ -62,6 +63,26 @@ def _llr(errors_in: FloatArray, n_in: FloatArray, total_err: float, total: float
     return np.asarray(np.where(lift > 0, stat, -stat))
 
 
+def _screen(x: FloatArray, err: FloatArray, config: DiscoveryConfig) -> list[int]:
+    """All features, or on wide data the ``max_features`` with the strongest single conditions.
+
+    Pairs are scored jointly, so memory grows with the square of the number of features. A pair
+    of features that each show nothing alone can be missed beyond this limit.
+    """
+    if x.shape[1] <= config.max_features:
+        return list(range(x.shape[1]))
+    best = np.empty(x.shape[1])
+    for j in range(x.shape[1]):
+        cuts = np.unique(np.quantile(x[:, j], np.linspace(0.1, 0.9, config.n_thresholds)))
+        above = x[:, j][:, None] > cuts[None, :]
+        inside = np.concatenate([above, ~above], axis=1)
+        n = inside.sum(axis=0).astype(np.float64)
+        score = _llr(err @ inside, n, float(err.sum()), float(len(x)))
+        usable = (n / len(x) >= config.min_support) & (n / len(x) <= config.max_support)
+        best[j] = np.where(usable, score, -np.inf).max()
+    return sorted(np.argsort(best)[::-1][:config.max_features].tolist())
+
+
 def search_slices(x: FloatArray, err: FloatArray,
                   config: DiscoveryConfig | None = None) -> list[tuple[Slice, float]]:
     """Return up to ``max_candidates`` mutually non-redundant slices, best first."""
@@ -71,7 +92,7 @@ def search_slices(x: FloatArray, err: FloatArray,
     if len(x) == 0:
         raise ValueError("cannot search an empty dataset")
     conditions: list[Condition] = []
-    for j in range(x.shape[1]):
+    for j in _screen(x, err, config):
         for t in np.unique(np.quantile(x[:, j], np.linspace(0.1, 0.9, config.n_thresholds))):
             conditions += [Condition(j, ">", float(t)), Condition(j, "<=", float(t))]
     m = np.column_stack([c.mask(x) for c in conditions]).astype(np.float64)

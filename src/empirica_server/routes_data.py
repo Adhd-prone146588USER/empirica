@@ -144,10 +144,9 @@ def upload_dataset(project_id: str, request: Request, db: Db, user: CurrentUser,
         raise HTTPException(415, "only .csv files are accepted")
     if kind == "timeseries" and not (time_column and value_column):
         raise HTTPException(422, "time series need time_column and value_column")
-    start = file.file.read(4096)
-    file.file.seek(0)
-    if b"\0" in start:
+    if any(b"\0" in chunk for chunk in iter(lambda: file.file.read(1 << 20), b"")):
         raise HTTPException(415, "the file is binary, not CSV text")
+    file.file.seek(0)
     try:
         blob, size = store.put(file.file, min(cfg.max_upload_mb << 20, left))
     except TooLarge as exc:

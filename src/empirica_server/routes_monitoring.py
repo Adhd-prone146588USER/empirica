@@ -56,6 +56,10 @@ def create_monitor(project_id: str, body: MonitorIn, request: Request, db: Db, u
     if m.kind == "forecast":
         raise HTTPException(422, "forecasters cannot be monitored yet")
     reference = ready_dataset(db, user, body.reference_dataset_id, project_id)
+    training = db.get(Dataset, m.training_dataset_id) if m.training_dataset_id else None
+    if m.kind != "predictions" and training is not None and training.blob == reference.blob:
+        raise HTTPException(422, "the model was trained on this data, so its error there is far "
+                                 "too low to compare with; choose data it has not seen")
     row = Monitor(project_id=project_id, name=body.name, model_id=m.id,
                   reference_dataset_id=reference.id, config=body.config.model_dump())
     db.add(row)

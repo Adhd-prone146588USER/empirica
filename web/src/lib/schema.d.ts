@@ -95,7 +95,10 @@ export interface paths {
         put?: never;
         /**
          * Login
-         * @description Sign in with email and password. Repeated failures are throttled per account.
+         * @description Sign in with email and password.
+         *
+         *     Failures are throttled per account and address, so a stranger cannot lock the owner out from
+         *     elsewhere. A ten times higher limit per account slows guessing from many addresses.
          */
         post: operations["login_api_v1_auth_login_post"];
         delete?: never;
@@ -599,8 +602,9 @@ export interface paths {
          * Verify
          * @description Judge one repair on data no earlier step has seen.
          *
-         *     Every attempt on the same data makes a false acceptance more likely, so the k-th attempt is
-         *     tested at level 0.05 / (k (k + 1)). The levels sum to 0.05 however many repairs are tried.
+         *     Every verification on the same rows makes a false acceptance more likely, so the k-th is
+         *     tested at level 0.05 / (k (k + 1)). All verifications on this deployment file count, in every
+         *     investigation of yours. The levels sum to 0.05 however many repairs are tried.
          */
         post: operations["verify_api_v1_investigations__investigation_id__repairs_post"];
         delete?: never;
@@ -1272,6 +1276,11 @@ export interface components {
             job: components["schemas"]["JobOut"] | null;
             /** Ledger Intact */
             ledger_intact: boolean | null;
+            /**
+             * Next Trial
+             * @description Trial number the next repair verification would get. The k-th trial is tested at level 0.05 / (k (k + 1)).
+             */
+            next_trial: number;
         };
         /** InvestigationIn */
         InvestigationIn: {
@@ -1685,6 +1694,11 @@ export interface components {
             investigation_id: string;
             /** Attempt */
             attempt: number;
+            /**
+             * Trial
+             * @description Place among all verifications on the same rows.
+             */
+            trial: number;
             /** Name */
             name: string;
             /**

@@ -46,6 +46,6 @@ describe("api client", () => {
   });
   it("only returns to pages of this site after signing in", () => {
     expect(safeReturnPath("/projects/1?x=2")).toBe("/projects/1?x=2");
-    for (const bad of [null, "https://evil.example", "//evil.example", "/\\evil.example", "/sign-in?next=/"]) expect(safeReturnPath(bad)).toBe("/");
+    for (const bad of [null, "https://evil.example", "//evil.example", "/\\evil.example", "/\t/evil.example/x", "/\n/evil.example", "/sign-in?next=/"]) expect(safeReturnPath(bad)).toBe("/");
   });
 });

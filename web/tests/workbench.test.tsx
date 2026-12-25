@@ -95,7 +95,7 @@ describe("workbench", () => {
     show(awaiting);
     const input = document.querySelector<HTMLInputElement>("#answer")!;
     await userEvent.upload(input, new File(["defaulted\n1\n"], "a.csv", { type: "text/csv" }));
-    expect(await screen.findByText(/needs the row_id column/)).toBeInTheDocument();
+    expect(await screen.findByText(/needs the row number column/)).toBeInTheDocument();
     await userEvent.upload(input, new File(["row_id,defaulted\n1,0\n"], "b.csv", { type: "text/csv" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Upload answer" })).toBeEnabled());
   });

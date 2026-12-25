@@ -7,8 +7,12 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints
 
-Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
-Column = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=128)]
+# No control characters: databases reject some, and none belong in a label.
+PRINTABLE = r"^[^\x00-\x1f\x7f]*$"
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120,
+                                         pattern=PRINTABLE)]
+Column = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=128,
+                                           pattern=PRINTABLE)]
 Status = Literal["processing", "ready", "failed", "cancelled"]
 
 
@@ -55,7 +59,7 @@ class ApiKeyCreated(ApiKeyOut):
 
 class ProjectIn(In):
     name: Name
-    description: str = Field("", max_length=2000)
+    description: str = Field("", max_length=2000, pattern=r"^[^\x00]*$")
 
 
 class ProjectOut(Out):
@@ -255,6 +259,8 @@ class InvestigationDetail(InvestigationOut):
     measurements: list[MeasurementOut]
     job: JobOut | None = Field(description="Latest job, for live status.")
     ledger_intact: bool | None
+    next_trial: int = Field(description="Trial number the next repair verification would get. The "
+                                        "k-th trial is tested at level 0.05 / (k (k + 1)).")
 
 
 class RepairIn(In):
@@ -265,6 +271,7 @@ class RepairOut(Out):
     id: str
     investigation_id: str
     attempt: int
+    trial: int = Field(description="Place among all verifications on the same rows.")
     name: str
     status: Status
     error: str | None
