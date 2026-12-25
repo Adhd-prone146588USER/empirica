@@ -10,10 +10,10 @@ scripts/dev.sh                         # API :8000, worker, web :3000
 | Command | What | Time, two cores |
 |---|---|---|
 | `ruff check . && mypy` | Lint and strict types | seconds |
-| `pytest` | Everything in Python | about 15 minutes |
+| `pytest` | Everything in Python | about 8 minutes |
 | `pytest tests/server` | API, worker, sandbox | about 5 minutes |
 | `cd web && npm run lint && npm run typecheck && npm test` | Web checks | under a minute |
-| `cd web && npx playwright test` | Real browser, API and worker; needs both running and Chrome | about 15 minutes |
+| `cd web && npx playwright test` | Real browser against a running API and worker. Needs Chrome. Stop `npm run dev` first: both use `.next` | 3 to 10 minutes |
 
 Set `OMP_NUM_THREADS=1`. Several processes with several threads each are much slower.
 
