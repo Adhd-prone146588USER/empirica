@@ -233,10 +233,9 @@ class World:
                 y_rec[touched] = guess[touched]
             noise = rng.random(len(x)) < self.label_error
             y_rec[noise] = 1 - y_rec[noise]
-        elif not clean:
-            if Fault.DEPLOY_LABEL_ERROR in self.faults:
-                hit = touched & (rng.random(len(x)) < self.flip)
-                y_rec[hit] = 1 - y_rec[hit]
+        elif not clean and Fault.DEPLOY_LABEL_ERROR in self.faults:
+            hit = touched & (rng.random(len(x)) < self.flip)
+            y_rec[hit] = 1 - y_rec[hit]
         if not training:
             free = [j for j in range(N_FEATURES) if j not in (self.a, self.b)]
             for j in free:

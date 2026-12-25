@@ -56,7 +56,7 @@ def _logit(p: FloatArray) -> FloatArray:
 
 
 def _draw(rng: np.random.Generator, logit: FloatArray) -> IntArray:
-    return (rng.random(len(logit)) < 1 / (1 + np.exp(-logit))).astype(np.int64)
+    return np.asarray(rng.random(len(logit)) < 1 / (1 + np.exp(-logit)), dtype=np.int64)
 
 
 class LabelModels:

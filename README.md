@@ -36,7 +36,7 @@ Python 3.11 or newer.
 python -m venv .venv
 source .venv/bin/activate          # Windows PowerShell: .venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
-pytest                             # about 4 minutes
+pytest                             # about 6 minutes on two cores
 ```
 
 ## Try it
@@ -54,6 +54,9 @@ The collected evidence is in the repository, so the reports can be rebuilt witho
 empirica report benchmarks/studies/synthetic --output artifacts/synthetic --title "Synthetic track: test seeds"
 empirica report benchmarks/studies/real_rows --output artifacts/real_rows --title "Real-row track: test seeds"
 ```
+
+The rebuilt files match `benchmarks/results/` except for the "evaluated with" code hash, which
+changes with any source edit.
 
 To recollect everything (about 5 core-hours; `--real` downloads a 1.4 MB public file):
 
