@@ -50,7 +50,7 @@ def create(db: Session, store: BlobStore, user: User) -> Project:
     """Build the project and queue its first jobs."""
     world = World(next(s for s in SCENARIOS if s.name == SCENARIO), SEED)
     rng = np.random.default_rng([SEED, 77])
-    train = world.sample(rng, 4000, training=True)
+    train = world.sample(rng, 8000, training=True)
     deploy = world.sample(rng, 12_500, training=False)
     later = world.sample(rng, 1500, training=False)
     drifted = world.sample(rng, 1500, training=False)

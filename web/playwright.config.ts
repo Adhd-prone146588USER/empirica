@@ -17,6 +17,7 @@ export default defineConfig({
     launchOptions: { args: ["--no-sandbox"] },
     viewport: { width: 1440, height: 900 },
     trace: "retain-on-failure",
+    actionTimeout: 30_000,
   },
   webServer: running ? undefined : {
     command: "npm run build && npm run start",

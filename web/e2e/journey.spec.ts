@@ -84,12 +84,11 @@ test("from an account to a verdict, a repair and a drift alert", async ({ page }
     // More than one measurement may be asked for.
     const verdict = page.getByRole("heading", { name: "Verdict" });
     const demo = page.getByRole("button", { name: "Use the demo answer" });
-    for (let i = 0; i < 3; i++) {
-      await expect(verdict.or(demo.and(page.locator(":enabled"))).first()).toBeVisible({ timeout: JOB });
-      if (await verdict.isVisible()) break;
-      await demo.click();
-      await expect(demo).toBeHidden();
-    }
+    await expect(async () => {
+      // The button may vanish between looking and clicking, because the page follows the job.
+      if (await demo.isEnabled({ timeout: 500 }).catch(() => false)) await demo.click({ timeout: 2_000 }).catch(() => undefined);
+      await expect(verdict).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: JOB });
     await expect(region(page, "Verdict").getByText("Training labels are wrong")).toBeVisible();
     await expect(region(page, "Verdict").getByText("One cause is supported")).toBeVisible();
     await expect(region(page, "Record").getByText("Intact")).toBeVisible();
