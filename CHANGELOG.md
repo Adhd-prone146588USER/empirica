@@ -25,6 +25,8 @@
 - Demo project, exportable reports, metrics, structured logs, backup and restore scripts.
 
 ### Known limitations
+- **Diagnosis is not yet reliable on real data:** 13 of 24 causes named on real census rows with
+  planted faults were wrong or unjustified. The interface says so next to every verdict.
 - Container images have not been built with their real base images. See `docs/OPERATIONS.md`.
 - Diagnosis covers tabular binary classification only.
 - See the technical report for accuracy, and `SECURITY.md` for security limits.

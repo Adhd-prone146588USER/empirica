@@ -34,7 +34,21 @@ empirica investigate --scenario label_systematic__no_audit --seed 7   # the deci
 
 ## How far to trust it
 
-RESULTS_TABLE
+Measured on test cases created after the method was fixed:
+
+| | Generated data, faults designed separately | Faults planted in real census rows |
+|---|---|---|
+| Names the cause, when it can be known | 40% | 28% |
+| Of the causes it names, wrong or unjustified | 1 of 22 | **13 of 24** |
+| Cost, compared with running every experiment | 61% | 61% |
+
+**On real data, treat a named cause as a lead to check, not a finding.** EMPIRICA is cautious and
+economical on generated data. It is not more accurate than a random forest that may also decline, and
+diagnosis did not lead to better repairs than trying them all. The part you can rely on most is the
+repair check, which stopped most harmful repairs. Details are in the
+[technical report](docs/TECHNICAL_REPORT.md).
+
+This is a release candidate. It has not been used in production.
 
 ## What it covers
 
@@ -72,7 +86,7 @@ done
 ```
 
 Only the "evaluated with" code hash may differ from `benchmarks/results/`. To collect everything
-again (about 9 core-hours, and one 4 MB public download):
+again (about 7 core-hours, and one 4 MB public download):
 
 ```bash
 empirica collect --track independent --seeds 920-925 --output artifacts/runs/independent
