@@ -12,7 +12,6 @@ from alembic.migration import MigrationContext
 from conftest_server import API, Platform, loans, ok, upload
 from sqlalchemy import select
 
-from empirica.types import Slice
 from empirica_server import sandbox
 from empirica_server.db import Base, Experiment, Job, now
 from empirica_server.jobs import attempt_alpha
@@ -177,7 +176,7 @@ def studied(platform):
     """A model trained on mislabelled data and an investigation with a chosen slice."""
     c = platform.client()
     project = ok(c.post(f"{API}/projects", json={"name": "p"}))["id"]
-    train, truth = loans(1500, 1, flip=True)
+    train, _ = loans(1500, 1, flip=True)
     deploy, _ = loans(2500, 2)
     a, b = (ok(upload(c, project, n, f, target="late"))["id"]
             for n, f in (("train", train), ("deploy", deploy)))
@@ -189,7 +188,7 @@ def studied(platform):
     i = ok(c.post(f"{API}/projects/{project}/investigations", json={
         "name": "why", "model_id": m, "deployment_dataset_id": b}))["id"]
     platform.work()
-    return platform, c, project, i, truth, deploy
+    return platform, c, i
 
 
 def _detail(c, i):
@@ -201,17 +200,28 @@ def _answer(c, m, frame):
         "file": ("a.csv", frame.to_csv(index=False).encode(), "text/csv")})
 
 
-def test_full_investigation_with_people_in_the_loop(studied):
-    platform, c, project, i, truth, _ = studied
+def test_full_investigation_with_people_in_the_loop(make_settings):
+    """The demo project, at the engine's normal fidelity: about two minutes."""
+    platform = Platform(make_settings(max_active_jobs_per_user=20, engine_twins=16,
+                                      engine_candidates=64, job_timeout_seconds=1800))
+    c = platform.client()
+    project = ok(c.post(f"{API}/demo"))["project"]["id"]
+    platform.work()
+    data = {d["name"]: d["id"] for d in ok(c.get(f"{API}/projects/{project}/datasets"))}
+    deployed = next(v for k, v in data.items() if "(deployment)" in k)
+    model_id = next(m["id"] for m in ok(c.get(f"{API}/projects/{project}/models"))
+                    if m["kind"] == "recipe")
+    i = ok(c.post(f"{API}/projects/{project}/investigations", json={
+        "name": "why", "model_id": model_id, "deployment_dataset_id": deployed}))["id"]
+    platform.work()
     d = _detail(c, i)
     assert d["status"] == "slices_ready"
-    text = d["discovery"]["findings"][0]["description"]
-    assert "age" in text and "noise" in text  # the true region, in the user's own column names
+    assert "debt_ratio" in d["discovery"]["findings"][0]["description"]
     assert c.post(f"{API}/investigations/{i}/start", json={"slice_index": 9}).status_code == 422
-    ok(c.post(f"{API}/investigations/{i}/start", json={"budget": 28}))
+    ok(c.post(f"{API}/investigations/{i}/start", json={}))
     assert c.post(f"{API}/investigations/{i}/start", json={}).status_code == 409
     asked = []
-    for _ in range(6):
+    for _ in range(8):
         platform.work()
         d = _detail(c, i)
         if d["status"] != "awaiting_measurement":
@@ -220,25 +230,15 @@ def test_full_investigation_with_people_in_the_loop(studied):
         asked.append(m["experiment"])
         sheet = pd.read_csv(io.BytesIO(
             c.get(f"{API}/measurements/{m['id']}/template.csv").content))
-        if m["experiment"] == "audit_labels":
-            assert sheet["late"].isna().all()  # the recorded label must stay hidden
-            if len([a for a in asked if a == "audit_labels"]) == 1:
-                ok(_answer(c, m, sheet[["row_id"]].assign(late=7)))  # nonsense labels
-                continue
-            good = sheet.assign(late=truth[sheet["row_id"]])
-            ok(_answer(c, m, good))
-        elif m["experiment"] == "remeasure":
-            for col in ("income", "age", "debt", "noise"):
-                sheet[col] = sheet[f"recorded {col}"]
-            ok(_answer(c, m, sheet))
+        if asked == ["audit_labels"]:
+            assert sheet["defaulted"].isna().all()  # the recorded label must stay hidden
+            ok(_answer(c, m, sheet[["row_id"]].assign(defaulted=7)))  # nonsense labels
         else:
-            pool, _ = loans(40_000, 9)
-            columns = ["income", "age", "debt", "noise"]
-            where = Slice.from_list(d["discovery"]["findings"][0]["conditions"])
-            inside = where.mask(pool[columns].to_numpy())
-            ok(_answer(c, m, pool[inside].head(m["count"])))
-    assert d["status"] == "completed", (asked, d["error"], d["measurements"])
-    assert asked.count("audit_labels") == 2  # the bad file was rejected and asked for again
+            if len(asked) == 2:
+                assert asked == ["audit_labels", "audit_labels"]  # refused, so asked again
+                assert "exactly 2 values" in d["error"]
+            ok(c.post(f"{API}/measurements/{m['id']}/demo-answer"))
+    assert d["status"] == "completed" and d["error"] is None, (asked, d["error"])
     conclusion = d["conclusion"]
     assert conclusion["leading"] == "training_label_corruption"
     assert conclusion["supported"], conclusion
@@ -256,9 +256,7 @@ def test_full_investigation_with_people_in_the_loop(studied):
     model = ok(c.post(f"{API}/repairs/{attempt['id']}/adopt"))
     assert (model["kind"], model["version"]) == ("repaired", 2)
     assert ok(c.post(f"{API}/repairs/{attempt['id']}/adopt"))["id"] == model["id"]
-    deployed = next(x for x in ok(c.get(f"{API}/projects/{project}/datasets"))
-                    if x["name"] == "deploy")
-    ok(c.post(f"{API}/models/{model['id']}/evaluations", json={"dataset_id": deployed["id"]}))
+    ok(c.post(f"{API}/models/{model['id']}/evaluations", json={"dataset_id": deployed}))
     platform.work()
     e = ok(c.get(f"{API}/models/{model['id']}/evaluations"))[0]
     assert e["status"] == "ready", e["error"]
@@ -280,7 +278,7 @@ def test_full_investigation_with_people_in_the_loop(studied):
 
 
 def test_declining_every_measurement_leads_to_an_honest_abstention(studied):
-    platform, c, _, i, _, _ = studied
+    platform, c, i = studied
     ok(c.post(f"{API}/investigations/{i}/start", json={
         "unavailable": ["audit_labels", "remeasure", "acquire_train"], "budget": 28}))
     platform.work()

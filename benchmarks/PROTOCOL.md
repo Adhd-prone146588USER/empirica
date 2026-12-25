@@ -1,54 +1,64 @@
-# Evaluation protocol
+# Evaluation protocol, v1
 
-Committed before any test-seed case was generated. Check with
-`git log --follow benchmarks/PROTOCOL.md` against `code_version` in each study manifest.
+Committed before any test case below was generated. Check with
+`git log --follow benchmarks/PROTOCOL.md` against `code_version` in each study manifest. The v0.2
+protocol and data are at tag `v0.2.0`; that data was used to design v1, so it is development data
+now and is not reported as evidence for v1.
 
 ## Seeds
 
-| Purpose | Seeds | Use |
+| Purpose | Track | Seeds |
 |---|---|---|
-| Benchmark construction | 0–29, 900 | Fault strengths, learner capacity, response checks |
-| Development | 100–103 | All engine design and every threshold |
-| **Test, synthetic** | **500–507** | Reported once, not used for any choice |
-| **Test, real rows** | **600–604** | Reported once; the engine was never run on real rows before |
-| Validity and discovery studies | 700–739, 800–809 | No engine tuning depends on them |
+| Benchmark construction | all | 0-29, 900 |
+| Development (all engine changes and thresholds) | synthetic, housing | 100-111, 500-507, 600-611 |
+| **Test: independently designed faults** | independent | **920-925** |
+| **Test: new real dataset** | adult | **930-934** |
+| **Test: original faults, new seeds** | synthetic | **910-913** |
+| **Test: few deployment labels** | independent, `--labels scarce` | **940-941** |
+| Benchmark validity, slice discovery | synthetic | 700-719, 800-809 |
+
+Run order is the order of the table, so if time runs out the original faults are cut first, not the
+harder tracks. Every collected case is reported.
+
+**Independent track.** The populations and fault implementations were written by a separate agent
+that was told the meaning of each fault but not how the engine simulates or tests it, and was asked
+not to read the engine. It is separation of roles, not an outside team. The engine has not been run
+on it.
+
+**Adult track.** Real rows from UCI Adult with injected faults. Before freezing, only the size of
+each fault's effect on the model's error was measured. The engine has not been run on it.
 
 ## Frozen settings
 
-16 twins kept of 64 per mechanism; support threshold 0.90; interventional Bayes factor at least 10;
-observation weight 0.25; budget 16; exhaustion threshold 0.10 bits; "none of the above" prior 0.05.
-Thresholds are conventional round values. Development data drove *structural* changes (local label
-models, matching, the but-for test, discounting passive evidence) and the step from a Bayes factor
-of 3 to 10.
+The defaults in the committed code: greedy information gain, budget 20, 16 twins kept of 64 per
+cause, support threshold 0.90, interventional Bayes factor at least 10, decisive separation 3
+standard deviations, adequacy level 0.05, observation weight 0.25, "none of the above" prior 0.05.
 
-## Primary questions
+## Questions fixed in advance
 
-1. Does the engine make fewer false claims than methods that always answer, without losing most
-   correct identifications?
-2. Does planning lower cost relative to running every experiment, at similar accuracy?
-3. Does it decline when the decisive experiment is withheld?
-4. Does set planning beat greedy information-per-cost? *Development suggested little or no
-   difference.*
+1. **False claims.** On the independent and adult tracks, is the false-claim rate at most 10%, and
+   lower than with the v0.2 decision rules on the same evidence?
+2. **Identification.** What share of identifiable causes is named? *Expected to be lower than on
+   synthetic data: development gave 80% synthetic, 47% housing (two seeds each).*
+3. **Baselines.** Does the engine beat a random forest on the same twins that may decline, at equal
+   or lower false-claim rate? *Development suggests a similar trade-off at about half the
+   experiment cost, not better accuracy.*
+4. **Planning.** Is it cheaper than running everything at similar accuracy? Does greedy differ from
+   greedy per cost? *Expected: no difference between those two.*
+5. **Repair.** Does diagnosis-guided choice beat a blind search ranked by the same estimates, with
+   plenty of labels and with few? *Unknown; v0.2 found no advantage.*
+6. **Open-set and compound causes.** *Expected to be weak: development gave no correct open-set
+   flag and no full compound.*
 
 ## Known in advance
 
 - `deploy_label_error` is a blind spot: no experiment checks deployment labels. It is shown per
   scenario and excluded from averages.
-- On development seeds the engine usually *abstained* on the open-set fault instead of answering
-  "none of the above", and usually abstained on strongly noisy (`intrinsic`) slices.
+- On adult, three faults raise the error of the affected slice by only about 3 points, so results
+  are also given for faults that raise it by at least 5 points.
 - Scenarios that withhold an experiment reuse the full-menu data, so they are not independent
-  cases. Intervals therefore resample seeds, not cases.
+  cases. Intervals therefore resample seeds. With 4 to 6 seeds these intervals are rough.
 
 ## Deviations after freezing
 
-- **Real-row track, before any case completed:** the first launch stopped with "only 50 unused real
-  rows remain". The final split was cut from 8,000 to 4,500 rows, and `acquire_training` now draws
-  from a reserve without consuming it. No engine file changed.
-- **Synthetic track:** the machine restarted after 99 of 112 cases. The run resumed from the same
-  code snapshot and skipped finished cases.
-- **Real-row track, after 12 of 50 cases:** the engine crashed when a simulated fault acted on a
-  slice-defining feature and emptied the slice. Such twins are now discarded. This is an engine
-  change made during testing, but it only affects inputs that previously raised an error; a
-  recomputed synthetic case was bit-identical. The 12 finished cases were kept.
-- **Post-hoc analysis:** the random forest that may decline ("selective forest") was added after
-  seeing the synthetic results, because forcing baselines to answer flattered the engine.
+None so far.
