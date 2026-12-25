@@ -1,78 +1,84 @@
 # EMPIRICA
 
-**Find out why a model fails, by experiment, and say so when you can't tell.**
+**Find out why a model fails, by experiment, and hear it when the answer is "cannot tell".**
 
-A failing subgroup can come from bad labels, missing data, a shortcut feature, a changed world, or
-plain noise. These look alike and need different fixes. EMPIRICA:
+A group of cases on which a model fails can come from wrong labels, missing data, a shortcut, a
+changed world or plain noise. These look alike and need different fixes. EMPIRICA finds such a
+group, copies your data once per possible cause with that fault installed, and runs the experiments
+that tell the copies apart. It then names a cause or explains why it cannot, and tests a repair on
+data nothing has touched.
 
-1. **finds** a subgroup with elevated error and confirms it on fresh data;
-2. **simulates** your dataset with each possible fault installed, to predict what each experiment
-   would show;
-3. **runs** the experiments that best separate the explanations for their cost;
-4. **concludes** with a supported cause, or a reason it cannot name one and what would settle it;
-5. **checks** a proposed repair on untouched data, rejecting it if other groups are harmed.
+![A finished investigation](docs/screenshots/investigation.png)
 
-Every experiment goes into a tamper-evident ledger. No LLM is involved.
-
-## Status: research prototype (v0.2)
-
-On held-out test seeds:
-
-| | Synthetic data | Faults in real census rows |
-|---|---|---|
-| Cause correctly identified | 59% | 32% |
-| False claims (best always-answer baseline) | 12% (39%) | 18% (55%) |
-| Experiment cost, relative to running everything | 38% | 46% |
-
-It is cautious and economical, **not more accurate** than a random forest that may also decline,
-and trying every repair fixed more error than repairing from the diagnosis. Read the
-[technical report](docs/TECHNICAL_REPORT.md) before relying on it.
-
-## Install
-
-Python 3.11 or newer.
-
-```bash
-python -m venv .venv
-source .venv/bin/activate          # Windows PowerShell: .venv\Scripts\Activate.ps1
-pip install -e ".[dev]"
-pytest                             # about 6 minutes on two cores
-```
+No language model or paid service is involved.
 
 ## Try it
+
+You need Python 3.11+ and Node 22+.
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -e ".[server]"
+scripts/dev.sh
+```
+
+Open <http://localhost:3000>, create an account and press **Create demo project**. The
+[user guide](docs/USER_GUIDE.md) walks through it. With Docker: `docker compose up --build`.
+
+Without the web application:
 
 ```bash
 empirica investigate --scenario label_systematic --seed 7             # about 2 minutes
 empirica investigate --scenario label_systematic__no_audit --seed 7   # the deciding test is withheld
 ```
 
-## Reproduce the results
+## How far to trust it
 
-The collected evidence is in the repository, so the reports can be rebuilt without rerunning it:
+RESULTS_TABLE
 
-```bash
-empirica report benchmarks/studies/synthetic --output artifacts/synthetic --title "Synthetic track: test seeds"
-empirica report benchmarks/studies/real_rows --output artifacts/real_rows --title "Real-row track: test seeds"
-```
+## What it covers
 
-The rebuilt files match `benchmarks/results/` except for the "evaluated with" code hash, which
-changes with any source edit.
+| | Find failures | Diagnose | Repair | Monitor |
+|---|---|---|---|---|
+| Tables, two outcomes, models trained here | Yes | Yes | Yes | Yes |
+| Predictions from any other model, with metadata columns | Yes | No | No | Yes |
+| Time-series forecasts | Failing periods | No | No | No |
 
-To recollect everything (about 5 core-hours; `--real` downloads a 1.4 MB public file):
-
-```bash
-empirica collect --seeds 500-507 --output artifacts/runs/synthetic
-empirica collect --seeds 600-604 --real --output artifacts/runs/real_rows
-empirica validity --seeds 700-739 --output artifacts/validity.json
-empirica discovery --seeds 800-809 --output artifacts/discovery.json
-python scripts/check_equivalence.py artifacts/equivalence.json
-python scripts/audit_v01.py
-```
+Models trained here: gradient boosting, random forest, logistic regression, and a PyTorch network if
+`torch` is installed. Text, image, graph and language-model evaluations go through the second row.
+Their raw inputs are not analysed.
 
 ## Documentation
 
-- [Technical report](docs/TECHNICAL_REPORT.md): algorithm, assumptions, results, limits
-- [Related work](docs/RELATED_WORK.md): what is and is not new
-- [Audit of v0.1](docs/AUDIT.md)
-- [Architecture](docs/ARCHITECTURE.md) and how to extend it
-- [Research charter](docs/RESEARCH_CHARTER.md) and [evaluation protocol](benchmarks/PROTOCOL.md)
+| | |
+|---|---|
+| [User guide](docs/USER_GUIDE.md) | From upload to repair |
+| [Technical report](docs/TECHNICAL_REPORT.md) | Method, results, limits |
+| [Operations](docs/OPERATIONS.md) | Install, monitor, back up, and what was not verified |
+| [Security](SECURITY.md) | Threat model and known limits |
+| [Architecture](docs/ARCHITECTURE.md), [developer guide](docs/DEVELOPER_GUIDE.md) | How it is built and extended |
+| [Evaluation protocol](benchmarks/PROTOCOL.md) | Fixed before the test data existed |
+| [Related work](docs/RELATED_WORK.md), [research charter](docs/RESEARCH_CHARTER.md) | What is and is not new |
+| [Audit of v0.1](docs/AUDIT.md), [changelog](CHANGELOG.md) | History |
+
+## Reproduce the results
+
+The collected evidence is in the repository, so every table can be rebuilt in minutes:
+
+```bash
+for t in independent adult synthetic few_labels; do
+  empirica report benchmarks/studies/$t --output artifacts/$t --title "$t"
+done
+```
+
+Only the "evaluated with" code hash may differ from `benchmarks/results/`. To collect everything
+again (about 9 core-hours, and one 4 MB public download):
+
+```bash
+empirica collect --track independent --seeds 920-925 --output artifacts/runs/independent
+empirica collect --track adult --seeds 930-934 --output artifacts/runs/adult
+empirica collect --track synthetic --seeds 910-913 --output artifacts/runs/synthetic
+empirica collect --track independent --labels scarce --seeds 940-941 --output artifacts/runs/few_labels
+empirica validity --seeds 700-719 --output artifacts/validity.json
+empirica discovery --seeds 800-809 --output artifacts/discovery.json
+```

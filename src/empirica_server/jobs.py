@@ -302,7 +302,7 @@ def _batch(ctx: Context, job: Job) -> Plan:
         finding = (i.discovery or {})["findings"][i.slice_index or 0]
         watched[finding["description"]] = finding["conditions"]
     if m.kind == "repaired":
-        watched["the repaired slice"] = m.spec["slice"]
+        watched["The repaired slice"] = m.spec["slice"]
     return Plan("monitor_batch", {"kind": m.kind, "spec": m.spec, "config": monitor.config,
                                   "slices": watched if m.kind in ENGINE_KINDS else {},
                                   "held_out_only": _seen(ctx, m, monitor.reference_dataset_id)},
