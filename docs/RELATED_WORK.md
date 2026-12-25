@@ -32,7 +32,7 @@ weak evidence of absence, so it should be read as "we found no prior system", no
 | Stop when joint information is exhausted | Follows from data processing; similar verdict published | LLM-IDEA |
 | Slice search | Established; ours is a careful baseline | Slice Finder, SliceLine |
 | Same experiment code on site and case-matched twins, for ML failure causes | **Not found elsewhere** | n/a |
-| Benchmark with exactly equivalent fault pairs, graded on declining to answer | **Not found for tabular ML failures**; the principle appears in LLM-IDEA's testbed | n/a |
+| Benchmark with (near-)equivalent fault pairs, graded on declining to answer | **Not found for tabular ML failures**; the principle appears in LLM-IDEA's testbed | n/a |
 
 ## Monitoring and validation tools
 

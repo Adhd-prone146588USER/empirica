@@ -25,7 +25,13 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
-from empirica.experiments import EXPERIMENTS, OBSERVATIONS, Workbench, to_scale
+from empirica.experiments import (
+    EXPERIMENTS,
+    OBSERVATIONS,
+    EmptySliceError,
+    Workbench,
+    to_scale,
+)
 from empirica.hypotheses import MODELLED, Mechanism
 from empirica.learner import LearnerConfig, Model, fit, proba
 from empirica.types import BoolArray, FloatArray, IntArray, Site, SiteData, Slice
@@ -275,13 +281,29 @@ def reproduces(bench: Workbench, target: FloatArray) -> float:
     return float((((got - target) / MATCH_SCALE) ** 2).sum())
 
 
+def _distance(build: Callable[..., Workbench], r: int, target: FloatArray) -> float:
+    """Distance of candidate ``r``, or infinity if its fault emptied the slice.
+
+    A fault that acts on a feature defining the slice can move rows out of it. Such a world does
+    not contain the failure at all, so it is discarded like any other mismatch.
+    """
+    try:
+        return reproduces(build(r), target)
+    except EmptySliceError:
+        return float("inf")
+
+
 def _causal_first(ranked: list[int], worlds: int,
                   build: Callable[..., Workbench]) -> list[int]:
     """Order worlds so those whose fault materially raises slice error come first."""
     passed: list[int] = []
     failed: list[int] = []
     for r in ranked:
-        effect = build(r).control_errors.mean() - build(r, False).control_errors.mean()
+        try:
+            effect = float(build(r).control_errors.mean()
+                           - build(r, False).control_errors.mean())
+        except EmptySliceError:  # no fault-free counterpart to compare with
+            effect = 0.0
         (passed if effect >= MATERIAL_EFFECT else failed).append(r)
         if len(passed) == worlds:
             break
@@ -319,8 +341,11 @@ def simulate_outcomes(site: Site, where: Slice, learner: LearnerConfig, *, world
             return Workbench(twin, where, learner, seed * 1000 + r)
 
         for r in range(candidates):
-            scored.append((reproduces(build(r), target) if candidates > worlds else 0.0, r))
-        ranked = [r for _, r in sorted(scored)]
+            scored.append((_distance(build, r, target) if candidates > worlds else 0.0, r))
+        ranked = [r for d, r in sorted(scored) if np.isfinite(d)]
+        if len(ranked) < worlds:
+            raise EmptySliceError(
+                f"only {len(ranked)} of {candidates} twins under {mechanism} keep the slice")
         if candidates > worlds and mechanism is not Mechanism.INTRINSIC:
             ranked = _causal_first(ranked, worlds, build)
         for k, r in enumerate(ranked[:worlds]):

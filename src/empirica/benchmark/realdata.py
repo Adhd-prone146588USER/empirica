@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from empirica.benchmark.generator import SCENARIOS, Fault, Scenario, _Labelled
+from empirica.benchmark.generator import SCENARIOS, CaseConfig, Fault, Scenario, _Labelled
 from empirica.types import Condition, FloatArray, IntArray, Slice
 
 URL = ("https://raw.githubusercontent.com/ageron/handson-ml2/master/datasets/housing/housing.csv")
@@ -23,6 +23,8 @@ SUPPORTED_FAULTS = frozenset({
     Fault.NONE, Fault.INTRINSIC, Fault.LABEL_RANDOM, Fault.LABEL_SYSTEMATIC, Fault.MISSING,
     Fault.SHORTCUT, Fault.CONCEPT_REVERSE, Fault.CONCEPT_DECOUPLE, Fault.TRAIN_FEATURE,
     Fault.DEPLOY_LABEL_ERROR})
+# The file has 20,433 complete rows; this leaves about 4,900 in reserve for data collection.
+REAL_CASE = CaseConfig(n_final=4500)
 REAL_SCENARIOS: tuple[Scenario, ...] = tuple(
     s for s in SCENARIOS if set(s.faults) <= SUPPORTED_FAULTS and len(s.faults) == 1)
 
@@ -98,10 +100,17 @@ class RealWorld:
     def sample(self, rng: np.random.Generator, n: int, *, training: bool,
                only: Slice | None = None, clean: bool = False) -> _Labelled:
         pool = np.flatnonzero(self._free & (only.mask(self._x) if only else True))
-        if len(pool) < n:
+        if only is not None:
+            # Newly "collected" rows come from the reserve no evaluation split uses. The reserve
+            # is finite, so small slices are topped up by resampling it.
+            if len(pool) == 0:
+                raise ValueError("no unused real rows fall in the requested slice")
+            rows = rng.choice(pool, n, replace=len(pool) < n)
+        elif len(pool) < n:
             raise ValueError(f"only {len(pool)} unused real rows remain; {n} requested")
-        rows = pool[:n]
-        self._free[rows] = False
+        else:
+            rows = pool[:n]
+            self._free[rows] = False
         x, y = self._x[rows].copy(), self._y[rows].copy()
         inside = self.where.mask(x)
         u = rng.random(n)

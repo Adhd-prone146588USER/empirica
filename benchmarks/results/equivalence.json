@@ -1,0 +1,20 @@
+[
+ {
+  "pair": [
+   "label_systematic",
+   "concept_reverse"
+  ],
+  "withheld": "audit_labels",
+  "n": 400,
+  "accuracy_without": 0.625
+ },
+ {
+  "pair": [
+   "missing",
+   "concept_decouple"
+  ],
+  "withheld": "remeasure",
+  "n": 400,
+  "accuracy_without": 0.525
+ }
+]

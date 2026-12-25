@@ -1,53 +1,61 @@
-# EMPIRICA Research Charter
+# EMPIRICA Research Charter (v0.2)
 
 ## Thesis
 
-Machine-learning evaluation often reports *where* a model performs poorly without establishing *why*. EMPIRICA will investigate whether systematic failure causes can be identified through a disciplined loop of discovery, hypothesis formation, controlled intervention, and independent verification.
+Evaluation tells you *where* a model fails. Several different causes can produce the same failure,
+and they need different fixes. EMPIRICA treats diagnosis as experimental science: state competing
+causes, predict what each would do under intervention, run the interventions that best separate
+them, and stop with a justified answer or an explicit "cannot tell".
 
-## First falsifiable claim
+**A plausible explanation is not a demonstrated cause.**
 
-On a benchmark with hidden, known injected failure mechanisms, EMPIRICA's discovery stage can rank the affected population slice substantially above unrelated slices, while maintaining a controlled false-discovery rate. Its investigation stage must then distinguish the injected mechanism from plausible alternatives using interventions.
+## Five kinds of statement, kept separate
+
+| Kind | In the system |
+|---|---|
+| Observed correlation | Passive summaries; discounted, and never sufficient for support |
+| Candidate explanation | A mechanism with posterior probability between the thresholds |
+| Experimentally supported mechanism | Posterior ≥ 0.90 **and** interventions alone favour it at least 10:1 over every rival |
+| Verified intervention | A repair accepted by the verifier on untouched data |
+| Unresolved uncertainty | A credible set, the reason for stopping, and what would settle it |
+
+"Supported" is always conditional on the hypothesis list and the simulator. It is not proof.
+
+## Falsifiable claims
+
+1. On cases where a cause is identifiable, the engine names it substantially more often than chance
+   and asserts far fewer false causes than methods that always answer.
+2. When two faults imply the same data and the decisive measurement is unavailable, it declines.
+3. It needs less experimental cost than running everything.
+4. Repairs it proposes and accepts improve the failing slice on sealed data without material harm
+   elsewhere.
+5. Its stated probabilities are calibrated.
+
+Each is tested in the [technical report](TECHNICAL_REPORT.md), including where the answer is no.
 
 ## Benchmark contract
 
-Every generated benchmark instance must record, separately from the investigator-visible data:
+- Deterministic in (scenario, seed). Investigator-visible data and sealed truth are separate types.
+- Every fault has a documented, *measured* response to every experiment.
+- Includes negative controls, pairs that are (nearly) equivalent without one measurement, compound faults, an unlisted fault, and a
+  known blind spot.
+- Fault shapes in the generator differ from those in the engine's simulator. A second track installs
+  faults in real rows.
+- A cause that cannot be identified must be *declined* to earn credit, even if a guess would be
+  right.
 
-- Random seed and generator version.
-- The exact mechanism(s) injected.
-- The affected population definition.
-- Expected direction of the effect.
-- Which interventions should and should not reverse the failure.
-- Train, validation, investigation, and final test partitions.
+## Mechanisms
 
-The investigator must never receive hidden mechanism metadata. Ground truth is used only by the evaluator.
+Intrinsic difficulty (negative control), training-label corruption, under-representation, silent
+feature replacement, shortcut dependence, concept change, insufficient capacity. Temporal drift is
+not modelled: with one deployment snapshot it cannot be told apart from concept change, so adding
+it would inflate the list without adding a distinguishable cause.
 
-## Initial failure mechanisms
+## Safeguards
 
-1. **Conditional label corruption:** labels are flipped within a feature-defined subgroup.
-2. **Covariate shift:** a subgroup's feature distribution changes between training and evaluation.
-3. **Missingness shift:** a feature becomes selectively unavailable in a subgroup.
-4. **Shortcut dependence:** a spurious feature is predictive in training but not evaluation.
-
-The first implementation focuses on conditional label corruption. Additional mechanisms are added only with tests proving that the benchmark can distinguish them.
-
-## Evaluation
-
-- Slice discovery: precision@k, recall of affected population, effect-size ranking, and false-discovery rate.
-- Hypothesis testing: top-1 cause accuracy, calibration of confidence, and intervention efficiency.
-- Repair: change in overall and subgroup metrics, worst-group performance, calibration, and regression rate.
-- Reproducibility: identical seed/configuration produces identical artifacts and metrics.
-
-## Scientific safeguards
-
-- Discovery data, repair-selection data, and final test data remain separate.
-- Every experiment records its hypothesis, intervention, controls, seed, code/config hash, and outcome.
-- Correlation is not labelled causation.
-- A repair is rejected if it improves the target slice by causing unacceptable regressions elsewhere.
-- Failed experiments are retained; they are not silently discarded.
-
-## First milestone exit criteria
-
-- Deterministic benchmark generator with hidden ground truth.
-- Baseline model and transparent slice scanner.
-- Tests proving the injected subgroup is discoverable without exposing its definition.
-- A machine-readable run report with complete configuration and metrics.
+- Search, confirmation/experiment, verification and final data never mix.
+- Every experiment is logged with hypothesis, intervention, control, seed, data and code hashes,
+  including failed ones and ones that contradict the conclusion.
+- Repairs are rejected for harming audited groups, calibration or robustness.
+- Thresholds are fixed on development seeds before test seeds are generated
+  (`benchmarks/PROTOCOL.md`).

@@ -6,7 +6,7 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from empirica.experiments import EXPERIMENTS, Workbench
+from empirica.experiments import EXPERIMENTS, EmptySliceError, Workbench
 from empirica.hypotheses import HYPOTHESES, MODELLED, Effect, Mechanism
 from empirica.investigation import EngineConfig, run_investigation, summarise
 from empirica.learner import ConstantModel, LearnerConfig, fit
@@ -254,3 +254,25 @@ def test_baseline_uses_all_columns(small_case):
 def test_site_data_rejects_inconsistent_shapes():
     with pytest.raises(ValueError):
         SiteData(np.zeros((3, 2)), np.zeros(2, int), np.zeros((3, 2)), np.zeros(3, int))
+
+
+def test_twins_whose_fault_empties_the_slice_are_discarded(monkeypatch, small_case):
+    """Regression: the first real-data run crashed when a fault moved rows out of the slice."""
+    from empirica import twin
+
+    env, truth = small_case("missing")
+    original, calls = twin.reproduces, []
+
+    def sometimes_empty(bench, target):
+        calls.append(1)
+        if len(calls) % 3 == 0:
+            raise EmptySliceError("emptied")
+        return original(bench, target)
+
+    monkeypatch.setattr(twin, "reproduces", sometimes_empty)
+    kw = {"candidates": 9, "seed": 0, "mechanisms": (Mechanism.MISSING,)}
+    sims = simulate_outcomes(env, truth.where, LEARNER, worlds=4, **kw)
+    assert np.isfinite(sims).all()
+    with pytest.raises(EmptySliceError, match="only 6 of 9"):
+        calls.clear()
+        simulate_outcomes(env, truth.where, LEARNER, worlds=8, **kw)

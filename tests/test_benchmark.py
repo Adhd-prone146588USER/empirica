@@ -73,7 +73,11 @@ def test_measurements_are_metered_and_can_be_withheld(small_case):
     (Fault.MISSING, Fault.CONCEPT_DECOUPLE, "remeasure")])
 def test_equivalent_faults_match_in_data_but_differ_in_the_decisive_measurement(
         left, right, probe):
-    """Observable laws agree (up to the sign symmetry of the random rule)."""
+    """Deployment laws agree (up to the sign symmetry of the random rule).
+
+    Training data carries a weak clue for the label/concept pair through the proxy feature; see
+    docs/TECHNICAL_REPORT.md, "Is the benchmark sound?".
+    """
     config = CaseConfig(n_train=20_000, n_experiment=20_000, n_search=100, n_verify=100)
     worlds = [World(BY_NAME[str(f)], 5) for f in (left, right)]
     if probe == "audit":  # train and deployment rules trade places: align the sign

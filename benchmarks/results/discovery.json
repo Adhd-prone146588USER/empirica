@@ -1,0 +1,58 @@
+{
+ "seeds": [
+  800,
+  801,
+  802,
+  803,
+  804,
+  805,
+  806,
+  807,
+  808,
+  809
+ ],
+ "methods": {
+  "v0.2 split search": {
+   "n": 120,
+   "found": 1.0,
+   "recovered_iou_over_half": 0.9583333333333334,
+   "mean_iou": 0.8371900415755034,
+   "precision": 0.9443523232415416,
+   "recall": 0.8851258691414813,
+   "lift_inflation": 0.0021769932420638793
+  },
+  "v0.1 scanner": {
+   "n": 120,
+   "found": 1.0,
+   "recovered_iou_over_half": 0.975,
+   "mean_iou": 0.8927215784514231,
+   "precision": 0.9395701178744604,
+   "recall": 0.9461025420154524,
+   "lift_inflation": 0.0037423487708820257
+  },
+  "error tree": {
+   "n": 120,
+   "found": 1.0,
+   "recovered_iou_over_half": 0.875,
+   "mean_iou": 0.8851552521922287,
+   "precision": 0.9029951108971268,
+   "recall": 0.9568508541954853,
+   "lift_inflation": 0.00950428036921008
+  },
+  "SliceLine score": {
+   "n": 120,
+   "found": 1.0,
+   "recovered_iou_over_half": 1.0,
+   "mean_iou": 0.888101766970215,
+   "precision": 0.9828906969271375,
+   "recall": 0.9038713666800805,
+   "lift_inflation": 0.004875444485686577
+  }
+ },
+ "null": {
+  "v0.2 split search": 0.03333333333333333,
+  "v0.1 scanner": 0.016666666666666666,
+  "error tree": 1.0,
+  "SliceLine score": 1.0
+ }
+}

@@ -38,3 +38,17 @@ of 3 to 10.
   "none of the above", and usually abstained on strongly noisy (`intrinsic`) slices.
 - Scenarios that withhold an experiment reuse the full-menu data, so they are not independent
   cases. Intervals therefore resample seeds, not cases.
+
+## Deviations after freezing
+
+- **Real-row track, before any case completed:** the first launch stopped with "only 50 unused real
+  rows remain". The final split was cut from 8,000 to 4,500 rows, and `acquire_training` now draws
+  from a reserve without consuming it. No engine file changed.
+- **Synthetic track:** the machine restarted after 99 of 112 cases. The run resumed from the same
+  code snapshot and skipped finished cases.
+- **Real-row track, after 12 of 50 cases:** the engine crashed when a simulated fault acted on a
+  slice-defining feature and emptied the slice. Such twins are now discarded. This is an engine
+  change made during testing, but it only affects inputs that previously raised an error; a
+  recomputed synthetic case was bit-identical. The 12 finished cases were kept.
+- **Post-hoc analysis:** the random forest that may decline ("selective forest") was added after
+  seeing the synthetic results, because forcing baselines to answer flattered the engine.

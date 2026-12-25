@@ -27,7 +27,14 @@ from empirica.benchmark.generator import SCENARIOS, Scenario
 from empirica.experiments import EXPERIMENTS
 from empirica.hypotheses import MODELLED, Mechanism
 from empirica.inference import EvidenceConfig, EvidenceModel
-from empirica.planner import Conclusion, PlannerConfig, Policy, Verdict, investigate
+from empirica.planner import (
+    Conclusion,
+    PlannerConfig,
+    Policy,
+    Verdict,
+    credible_set,
+    investigate,
+)
 from empirica.repair import REPAIR_FOR, propose_repair
 
 COSTS = {n: s.cost for n, s in EXPERIMENTS.items()}
@@ -189,15 +196,42 @@ def expert_rule(case: CaseData) -> tuple[Mechanism, float, float]:
     return (best, 1.0, cost) if effect[best] > 0.04 else (Mechanism.INTRINSIC, 1.0, cost)
 
 
-def forest_on_twins(case: CaseData) -> tuple[Mechanism, float, float]:
-    """Random forest trained on the same twins, given all available outcomes at once."""
+def _forest_posterior(case: CaseData) -> dict[Mechanism, float]:
     keep = [i for i, n in enumerate(case.names) if n not in case.scenario.withheld]
     h, r, _ = case.simulated.shape
     forest = RandomForestClassifier(200, min_samples_leaf=2, random_state=0)
     forest.fit(case.simulated[:, :, keep].reshape(h * r, -1), np.repeat(np.arange(h), r))
     values = {**case.observations, **case.outcomes}
     p = forest.predict_proba(np.array([[values[case.names[i]] for i in keep]]))[0]
-    return MODELLED[int(p.argmax())], float(p.max()), _available_cost(case)
+    return {**dict(zip(MODELLED, p.tolist(), strict=True)), Mechanism.UNMODELLED: 0.0}
+
+
+def forest_on_twins(case: CaseData) -> tuple[Mechanism, float, float]:
+    """Random forest trained on the same twins, given all available outcomes at once."""
+    p = _forest_posterior(case)
+    best = max(p, key=lambda m: p[m])
+    return best, p[best], _available_cost(case)
+
+
+def selective_forest(study: Study, thresholds: Iterable[float]) -> dict[float, list[Graded]]:
+    """The same forest, allowed to decline when its top probability is below a threshold.
+
+    When it declines, its credible set is the smallest set holding 90% of its probability,
+    exactly as for the engine.
+    """
+    thresholds = tuple(thresholds)
+    out: dict[float, list[Graded]] = {t: [] for t in thresholds}
+    for case in study.cases:
+        p = _forest_posterior(case)
+        best = max(p, key=lambda m: p[m])
+        for t in thresholds:
+            verdict = Verdict.SUPPORTED if p[best] >= t else Verdict.EXHAUSTED
+            out[t].append(Graded(
+                case.scenario.name, case.scenario.family, case.seed, str(verdict), str(best),
+                p[best], grade(case.scenario, verdict, best, credible_set(p, 0.9)),
+                _brier(case.scenario, p), _available_cost(case),
+                len(COSTS) - len(case.scenario.withheld), None))
+    return out
 
 
 def observational_guess(case: CaseData) -> tuple[Mechanism, float, float]:

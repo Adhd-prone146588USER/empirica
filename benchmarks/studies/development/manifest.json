@@ -1,0 +1,66 @@
+{
+  "config": {
+    "seeds": [
+      100,
+      101,
+      102
+    ],
+    "worlds": 16,
+    "candidates": 64,
+    "oracle_slice": false,
+    "real_data": null,
+    "case": {
+      "n_train": 4000,
+      "n_search": 2000,
+      "n_experiment": 2500,
+      "n_verify": 2500,
+      "n_final": 8000
+    },
+    "learner": {
+      "max_iter": 50,
+      "max_leaf_nodes": 8,
+      "learning_rate": 0.15,
+      "max_bins": 32,
+      "min_samples_leaf": 15
+    },
+    "discovery": {
+      "n_thresholds": 17,
+      "min_support": 0.05,
+      "max_support": 0.4,
+      "max_candidates": 3,
+      "max_overlap": 0.5,
+      "alpha": 0.05
+    }
+  },
+  "code_version": "8d91aedb0a6c45650fb17aba4f261eaa9a31bf03708037f863aa061d5f9e910a",
+  "outcomes": [
+    "obs_deploy_error",
+    "obs_log_mass_ratio",
+    "obs_association_drift",
+    "bootstrap_refit",
+    "train_holdout",
+    "ablate_feature",
+    "raise_capacity",
+    "prune_suspect",
+    "refit_deploy",
+    "audit_labels",
+    "remeasure",
+    "acquire_train"
+  ],
+  "scenarios": [
+    "none",
+    "intrinsic",
+    "label_random",
+    "label_systematic",
+    "covariate",
+    "missing",
+    "shortcut",
+    "concept_reverse",
+    "concept_decouple",
+    "underfit",
+    "train_feature_corruption",
+    "deploy_label_error",
+    "label_random+shortcut",
+    "covariate+missing"
+  ]
+}

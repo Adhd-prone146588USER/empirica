@@ -14,6 +14,10 @@ from empirica.learner import LearnerConfig, errors, fit, proba
 from empirica.types import FloatArray, IntArray, Site, Slice
 
 
+class EmptySliceError(ValueError):
+    """Too few deployment rows fall in the slice to measure anything."""
+
+
 class Kind(StrEnum):
     ERROR_REDUCTION = "error_reduction"
     RATE = "rate"
@@ -64,7 +68,7 @@ class Workbench:
         self.train_in = where.mask(self.data.x_train)
         self.deploy_in = where.mask(self.data.x_deploy)
         if self.deploy_in.sum() < 20:
-            raise ValueError("slice has fewer than 20 deployment rows; too few to investigate")
+            raise EmptySliceError("slice has fewer than 20 deployment rows; too few to investigate")
 
     def rng(self, purpose: int) -> np.random.Generator:
         return np.random.default_rng([self.seed, purpose])

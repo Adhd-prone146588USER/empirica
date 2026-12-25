@@ -1,0 +1,2940 @@
+{
+ "study": {
+  "config": {
+   "seeds": [
+    600,
+    601,
+    602,
+    603,
+    604
+   ],
+   "worlds": 16,
+   "candidates": 64,
+   "oracle_slice": false,
+   "real_data": "cache/housing.csv",
+   "case": {
+    "n_train": 4000,
+    "n_search": 2000,
+    "n_experiment": 2500,
+    "n_verify": 2500,
+    "n_final": 4500
+   },
+   "learner": {
+    "max_iter": 50,
+    "max_leaf_nodes": 8,
+    "learning_rate": 0.15,
+    "max_bins": 32,
+    "min_samples_leaf": 15
+   },
+   "discovery": {
+    "n_thresholds": 17,
+    "min_support": 0.05,
+    "max_support": 0.4,
+    "max_candidates": 3,
+    "max_overlap": 0.5,
+    "alpha": 0.05
+   }
+  },
+  "code_version": "739857e28e651379f99aee52c51a104e2f5757dd547e853cc56d8c6be0976753",
+  "outcomes": [
+   "obs_deploy_error",
+   "obs_log_mass_ratio",
+   "obs_association_drift",
+   "bootstrap_refit",
+   "train_holdout",
+   "ablate_feature",
+   "raise_capacity",
+   "prune_suspect",
+   "refit_deploy",
+   "audit_labels",
+   "remeasure",
+   "acquire_train"
+  ],
+  "scenarios": [
+   "none",
+   "intrinsic",
+   "label_random",
+   "label_systematic",
+   "missing",
+   "shortcut",
+   "concept_reverse",
+   "concept_decouple",
+   "train_feature_corruption",
+   "deploy_label_error"
+  ]
+ },
+ "evaluation_code_version": "0f3015611d1e01bac07b492f600a8d90c3694ebba8ce574d5764bfe9d2a4309a",
+ "n_cases": 70,
+ "missed": [],
+ "policies": {
+  "EMPIRICA (budgeted sets)": {
+   "families": {
+    "identifiable": {
+     "correct": 0.325,
+     "partial": 0.0,
+     "abstain": 0.575,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.1
+    },
+    "unidentifiable": {
+     "correct": 0.55,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.15,
+     "wrong_set": 0.2,
+     "wrong": 0.1
+    },
+    "open_set": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.4,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.6
+    },
+    "compound": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.0
+    }
+   },
+   "identifiable_correct_ci": [
+    0.1,
+    0.55
+   ],
+   "false_claim_rate": 0.18461538461538463,
+   "false_claim_ci": [
+    0.09230769230769231,
+    0.27692307692307694
+   ],
+   "claims_wrong_or_unjustified": 0.48,
+   "brier": 0.6813137057413649,
+   "calibration_error": 0.27893218721290347,
+   "mean_cost": 12.13076923076923,
+   "mean_cost_identifiable": 12.175,
+   "mean_experiments": 5.661538461538462,
+   "n": 65
+  },
+  "greedy information per cost": {
+   "families": {
+    "identifiable": {
+     "correct": 0.325,
+     "partial": 0.0,
+     "abstain": 0.55,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.125
+    },
+    "unidentifiable": {
+     "correct": 0.55,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.15,
+     "wrong_set": 0.2,
+     "wrong": 0.1
+    },
+    "open_set": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.4,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.6
+    },
+    "compound": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.0
+    }
+   },
+   "identifiable_correct_ci": [
+    0.15,
+    0.525
+   ],
+   "false_claim_rate": 0.2,
+   "false_claim_ci": [
+    0.09230769230769231,
+    0.3230769230769231
+   ],
+   "claims_wrong_or_unjustified": 0.5,
+   "brier": 0.7002463279782445,
+   "calibration_error": 0.2955605256335386,
+   "mean_cost": 11.992307692307692,
+   "mean_cost_identifiable": 11.75,
+   "mean_experiments": 5.861538461538461,
+   "n": 65
+  },
+  "greedy information": {
+   "families": {
+    "identifiable": {
+     "correct": 0.375,
+     "partial": 0.0,
+     "abstain": 0.575,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.05
+    },
+    "unidentifiable": {
+     "correct": 0.55,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.2,
+     "wrong_set": 0.2,
+     "wrong": 0.05
+    },
+    "open_set": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.6,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.4
+    },
+    "compound": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.0
+    }
+   },
+   "identifiable_correct_ci": [
+    0.2,
+    0.6
+   ],
+   "false_claim_rate": 0.13846153846153847,
+   "false_claim_ci": [
+    0.046153846153846156,
+    0.24615384615384617
+   ],
+   "claims_wrong_or_unjustified": 0.375,
+   "brier": 0.6138549009280411,
+   "calibration_error": 0.23808244092947267,
+   "mean_cost": 13.623076923076923,
+   "mean_cost_identifiable": 13.35,
+   "mean_experiments": 4.661538461538462,
+   "n": 65
+  },
+  "cheapest first": {
+   "families": {
+    "identifiable": {
+     "correct": 0.15,
+     "partial": 0.0,
+     "abstain": 0.8,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.05
+    },
+    "unidentifiable": {
+     "correct": 0.55,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.15,
+     "wrong_set": 0.25,
+     "wrong": 0.05
+    },
+    "open_set": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.4,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.6
+    },
+    "compound": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.0
+    }
+   },
+   "identifiable_correct_ci": [
+    0.025,
+    0.275
+   ],
+   "false_claim_rate": 0.13846153846153847,
+   "false_claim_ci": [
+    0.06153846153846154,
+    0.23076923076923078
+   ],
+   "claims_wrong_or_unjustified": 0.6,
+   "brier": 0.8021896356515053,
+   "calibration_error": 0.3661947351591818,
+   "mean_cost": 12.292307692307693,
+   "mean_cost_identifiable": 12.4375,
+   "mean_experiments": 6.553846153846154,
+   "n": 65
+  },
+  "run everything, same inference": {
+   "families": {
+    "identifiable": {
+     "correct": 0.35,
+     "partial": 0.0,
+     "abstain": 0.575,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.075
+    },
+    "unidentifiable": {
+     "correct": 0.55,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.15,
+     "wrong_set": 0.3,
+     "wrong": 0.0
+    },
+    "open_set": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.4,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.6
+    },
+    "compound": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.0
+    }
+   },
+   "identifiable_correct_ci": [
+    0.225,
+    0.475
+   ],
+   "false_claim_rate": 0.13846153846153847,
+   "false_claim_ci": [
+    0.06153846153846154,
+    0.2
+   ],
+   "claims_wrong_or_unjustified": 0.391304347826087,
+   "brier": 0.6470163709991756,
+   "calibration_error": 0.28662320043395484,
+   "mean_cost": 26.153846153846153,
+   "mean_cost_identifiable": 28.0,
+   "mean_experiments": 8.692307692307692,
+   "n": 65
+  },
+  "random order (5 repeats)": {
+   "families": {
+    "identifiable": {
+     "correct": 0.27,
+     "partial": 0.0,
+     "abstain": 0.665,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.065
+    },
+    "unidentifiable": {
+     "correct": 0.57,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.15,
+     "wrong_set": 0.16,
+     "wrong": 0.12
+    },
+    "open_set": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.64,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.36
+    },
+    "compound": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.0
+    }
+   },
+   "identifiable_correct_ci": [
+    0.19,
+    0.365
+   ],
+   "false_claim_rate": 0.15076923076923077,
+   "false_claim_ci": [
+    0.08,
+    0.24307692307692308
+   ],
+   "claims_wrong_or_unjustified": 0.47572815533980584,
+   "brier": 0.6163490731622903,
+   "calibration_error": 0.22541780753180174,
+   "mean_cost": 13.99846153846154,
+   "mean_cost_identifiable": 13.92,
+   "mean_experiments": 5.458461538461538,
+   "n": 325
+  },
+  "passive evidence only (always answers)": {
+   "families": {
+    "identifiable": {
+     "correct": 0.425,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.575
+    },
+    "unidentifiable": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.25,
+     "wrong_set": 0.0,
+     "wrong": 0.75
+    },
+    "open_set": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 1.0
+    },
+    "compound": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.0
+    }
+   },
+   "identifiable_correct_ci": [
+    0.375,
+    0.475
+   ],
+   "false_claim_rate": 0.7384615384615385,
+   "false_claim_ci": [
+    0.7076923076923077,
+    0.7692307692307693
+   ],
+   "claims_wrong_or_unjustified": 0.7384615384615385,
+   "brier": 0.8195645091561158,
+   "calibration_error": 0.29883269108493943,
+   "mean_cost": 0.0,
+   "mean_cost_identifiable": 0.0,
+   "mean_experiments": 0.0,
+   "n": 65
+  },
+  "expert checklist (runs everything)": {
+   "families": {
+    "identifiable": {
+     "correct": 0.725,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.275
+    },
+    "unidentifiable": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.3,
+     "wrong_set": 0.0,
+     "wrong": 0.7
+    },
+    "open_set": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 1.0
+    },
+    "compound": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.0
+    }
+   },
+   "identifiable_correct_ci": [
+    0.675,
+    0.75
+   ],
+   "false_claim_rate": 0.5538461538461539,
+   "false_claim_ci": [
+    0.5384615384615384,
+    0.5846153846153846
+   ],
+   "claims_wrong_or_unjustified": 0.5538461538461539,
+   "brier": 0.7692307692307693,
+   "calibration_error": 0.3555555555555555,
+   "mean_cost": 26.153846153846153,
+   "mean_cost_identifiable": 28.0,
+   "mean_experiments": 8.692307692307692,
+   "n": 65
+  },
+  "random forest on twins (runs everything)": {
+   "families": {
+    "identifiable": {
+     "correct": 0.725,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.275
+    },
+    "unidentifiable": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.65,
+     "wrong_set": 0.0,
+     "wrong": 0.35
+    },
+    "open_set": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 1.0
+    },
+    "compound": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.0
+    }
+   },
+   "identifiable_correct_ci": [
+    0.6,
+    0.85
+   ],
+   "false_claim_rate": 0.5538461538461539,
+   "false_claim_ci": [
+    0.47692307692307695,
+    0.6307692307692307
+   ],
+   "claims_wrong_or_unjustified": 0.5538461538461539,
+   "brier": 0.45815270474224695,
+   "calibration_error": 0.033285008818342204,
+   "mean_cost": 26.153846153846153,
+   "mean_cost_identifiable": 28.0,
+   "mean_experiments": 8.692307692307692,
+   "n": 65
+  }
+ },
+ "ablations": {
+  "full engine": {
+   "families": {
+    "identifiable": {
+     "correct": 0.325,
+     "partial": 0.0,
+     "abstain": 0.575,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.1
+    },
+    "unidentifiable": {
+     "correct": 0.55,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.15,
+     "wrong_set": 0.2,
+     "wrong": 0.1
+    },
+    "open_set": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.4,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.6
+    },
+    "compound": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.0
+    }
+   },
+   "identifiable_correct_ci": [
+    0.1,
+    0.55
+   ],
+   "false_claim_rate": 0.18461538461538463,
+   "false_claim_ci": [
+    0.09230769230769231,
+    0.27692307692307694
+   ],
+   "claims_wrong_or_unjustified": 0.48,
+   "brier": 0.6813137057413649,
+   "calibration_error": 0.27893218721290347,
+   "mean_cost": 12.13076923076923,
+   "mean_cost_identifiable": 12.175,
+   "mean_experiments": 5.661538461538462,
+   "n": 65
+  },
+  "independent likelihoods": {
+   "families": {
+    "identifiable": {
+     "correct": 0.35,
+     "partial": 0.0,
+     "abstain": 0.475,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.175
+    },
+    "unidentifiable": {
+     "correct": 0.4,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.25,
+     "wrong_set": 0.1,
+     "wrong": 0.25
+    },
+    "open_set": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.4,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.6
+    },
+    "compound": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.0
+    }
+   },
+   "identifiable_correct_ci": [
+    0.25,
+    0.5
+   ],
+   "false_claim_rate": 0.3076923076923077,
+   "false_claim_ci": [
+    0.2,
+    0.4153846153846154
+   ],
+   "claims_wrong_or_unjustified": 0.5882352941176471,
+   "brier": 0.6819659349832523,
+   "calibration_error": 0.28911697787602014,
+   "mean_cost": 10.669230769230769,
+   "mean_cost_identifiable": 11.2875,
+   "mean_experiments": 5.230769230769231,
+   "n": 65
+  },
+  "observations at full weight": {
+   "families": {
+    "identifiable": {
+     "correct": 0.325,
+     "partial": 0.0,
+     "abstain": 0.625,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.05
+    },
+    "unidentifiable": {
+     "correct": 0.6,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.1,
+     "wrong_set": 0.2,
+     "wrong": 0.1
+    },
+    "open_set": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.4,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.6
+    },
+    "compound": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.0
+    }
+   },
+   "identifiable_correct_ci": [
+    0.15,
+    0.5
+   ],
+   "false_claim_rate": 0.13846153846153847,
+   "false_claim_ci": [
+    0.03076923076923077,
+    0.24615384615384617
+   ],
+   "claims_wrong_or_unjustified": 0.4090909090909091,
+   "brier": 0.7276854123318973,
+   "calibration_error": 0.4086941814381494,
+   "mean_cost": 11.669230769230769,
+   "mean_cost_identifiable": 12.3,
+   "mean_experiments": 5.492307692307692,
+   "n": 65
+  },
+  "observations ignored": {
+   "families": {
+    "identifiable": {
+     "correct": 0.3,
+     "partial": 0.0,
+     "abstain": 0.6,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.1
+    },
+    "unidentifiable": {
+     "correct": 0.55,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.15,
+     "wrong_set": 0.1,
+     "wrong": 0.2
+    },
+    "open_set": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.4,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.6
+    },
+    "compound": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.0
+    }
+   },
+   "identifiable_correct_ci": [
+    0.075,
+    0.525
+   ],
+   "false_claim_rate": 0.2153846153846154,
+   "false_claim_ci": [
+    0.13846153846153847,
+    0.2923076923076923
+   ],
+   "claims_wrong_or_unjustified": 0.5384615384615384,
+   "brier": 0.6713575851238832,
+   "calibration_error": 0.2376436286667793,
+   "mean_cost": 12.538461538461538,
+   "mean_cost_identifiable": 12.6125,
+   "mean_experiments": 6.107692307692307,
+   "n": 65
+  },
+  "no intervention requirement": {
+   "families": {
+    "identifiable": {
+     "correct": 0.425,
+     "partial": 0.0,
+     "abstain": 0.4,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.175
+    },
+    "unidentifiable": {
+     "correct": 0.55,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.15,
+     "wrong_set": 0.2,
+     "wrong": 0.1
+    },
+    "open_set": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.4,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.6
+    },
+    "compound": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.0
+    }
+   },
+   "identifiable_correct_ci": [
+    0.3,
+    0.55
+   ],
+   "false_claim_rate": 0.23076923076923078,
+   "false_claim_ci": [
+    0.1076923076923077,
+    0.35384615384615387
+   ],
+   "claims_wrong_or_unjustified": 0.46875,
+   "brier": 0.7007961051050127,
+   "calibration_error": 0.29201770914353425,
+   "mean_cost": 11.407692307692308,
+   "mean_cost_identifiable": 11.15,
+   "mean_experiments": 5.2,
+   "n": 65
+  },
+  "no 'none of the above'": {
+   "families": {
+    "identifiable": {
+     "correct": 0.325,
+     "partial": 0.0,
+     "abstain": 0.575,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.1
+    },
+    "unidentifiable": {
+     "correct": 0.55,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.15,
+     "wrong_set": 0.2,
+     "wrong": 0.1
+    },
+    "open_set": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.4,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.6
+    },
+    "compound": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.0
+    }
+   },
+   "identifiable_correct_ci": [
+    0.1,
+    0.55
+   ],
+   "false_claim_rate": 0.18461538461538463,
+   "false_claim_ci": [
+    0.09230769230769231,
+    0.27692307692307694
+   ],
+   "claims_wrong_or_unjustified": 0.48,
+   "brier": 0.6698832550919697,
+   "calibration_error": 0.2798271725551501,
+   "mean_cost": 11.907692307692308,
+   "mean_cost_identifiable": 12.05,
+   "mean_experiments": 5.584615384615384,
+   "n": 65
+  }
+ },
+ "selective_forest": {
+  "0.4": {
+   "families": {
+    "identifiable": {
+     "correct": 0.725,
+     "partial": 0.0,
+     "abstain": 0.025,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.25
+    },
+    "unidentifiable": {
+     "correct": 0.35,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.45,
+     "wrong_set": 0.0,
+     "wrong": 0.2
+    },
+    "open_set": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.2,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.8
+    },
+    "compound": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.0
+    }
+   },
+   "identifiable_correct_ci": [
+    0.6,
+    0.85
+   ],
+   "false_claim_rate": 0.4153846153846154,
+   "false_claim_ci": [
+    0.3384615384615385,
+    0.49230769230769234
+   ],
+   "claims_wrong_or_unjustified": 0.48214285714285715,
+   "brier": 0.4391626030651007,
+   "calibration_error": 0.033285008818342204,
+   "mean_cost": 26.153846153846153,
+   "mean_cost_identifiable": 28.0,
+   "mean_experiments": 8.692307692307692,
+   "n": 65
+  },
+  "0.5": {
+   "families": {
+    "identifiable": {
+     "correct": 0.65,
+     "partial": 0.0,
+     "abstain": 0.2,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.15
+    },
+    "unidentifiable": {
+     "correct": 0.55,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.3,
+     "wrong_set": 0.0,
+     "wrong": 0.15
+    },
+    "open_set": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.4,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.6
+    },
+    "compound": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.0
+    }
+   },
+   "identifiable_correct_ci": [
+    0.5,
+    0.75
+   ],
+   "false_claim_rate": 0.27692307692307694,
+   "false_claim_ci": [
+    0.2,
+    0.36923076923076925
+   ],
+   "claims_wrong_or_unjustified": 0.4090909090909091,
+   "brier": 0.4391626030651007,
+   "calibration_error": 0.033285008818342204,
+   "mean_cost": 26.153846153846153,
+   "mean_cost_identifiable": 28.0,
+   "mean_experiments": 8.692307692307692,
+   "n": 65
+  },
+  "0.6": {
+   "families": {
+    "identifiable": {
+     "correct": 0.55,
+     "partial": 0.0,
+     "abstain": 0.35,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.1
+    },
+    "unidentifiable": {
+     "correct": 0.6,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.25,
+     "wrong_set": 0.0,
+     "wrong": 0.15
+    },
+    "open_set": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.4,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.6
+    },
+    "compound": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.0
+    }
+   },
+   "identifiable_correct_ci": [
+    0.45,
+    0.625
+   ],
+   "false_claim_rate": 0.23076923076923078,
+   "false_claim_ci": [
+    0.15384615384615385,
+    0.35384615384615387
+   ],
+   "claims_wrong_or_unjustified": 0.40540540540540543,
+   "brier": 0.4391626030651007,
+   "calibration_error": 0.033285008818342204,
+   "mean_cost": 26.153846153846153,
+   "mean_cost_identifiable": 28.0,
+   "mean_experiments": 8.692307692307692,
+   "n": 65
+  },
+  "0.7": {
+   "families": {
+    "identifiable": {
+     "correct": 0.3,
+     "partial": 0.0,
+     "abstain": 0.6,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.1
+    },
+    "unidentifiable": {
+     "correct": 0.75,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.1,
+     "wrong_set": 0.0,
+     "wrong": 0.15
+    },
+    "open_set": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.4,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.6
+    },
+    "compound": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.0
+    }
+   },
+   "identifiable_correct_ci": [
+    0.15,
+    0.425
+   ],
+   "false_claim_rate": 0.18461538461538463,
+   "false_claim_ci": [
+    0.1076923076923077,
+    0.2923076923076923
+   ],
+   "claims_wrong_or_unjustified": 0.5,
+   "brier": 0.4391626030651007,
+   "calibration_error": 0.033285008818342204,
+   "mean_cost": 26.153846153846153,
+   "mean_cost_identifiable": 28.0,
+   "mean_experiments": 8.692307692307692,
+   "n": 65
+  },
+  "0.8": {
+   "families": {
+    "identifiable": {
+     "correct": 0.15,
+     "partial": 0.0,
+     "abstain": 0.85,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.0
+    },
+    "unidentifiable": {
+     "correct": 0.9,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.0,
+     "wrong_set": 0.05,
+     "wrong": 0.05
+    },
+    "open_set": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.8,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.2
+    },
+    "compound": {
+     "correct": 0.0,
+     "partial": 0.0,
+     "abstain": 0.0,
+     "overclaim": 0.0,
+     "wrong_set": 0.0,
+     "wrong": 0.0
+    }
+   },
+   "identifiable_correct_ci": [
+    0.075,
+    0.225
+   ],
+   "false_claim_rate": 0.03076923076923077,
+   "false_claim_ci": [
+    0.0,
+    0.06153846153846154
+   ],
+   "claims_wrong_or_unjustified": 0.25,
+   "brier": 0.4391626030651007,
+   "calibration_error": 0.033285008818342204,
+   "mean_cost": 26.153846153846153,
+   "mean_cost_identifiable": 28.0,
+   "mean_experiments": 8.692307692307692,
+   "n": 65
+  }
+ },
+ "budget": {
+  "4.0": {
+   "budgeted sets": {
+    "families": {
+     "identifiable": {
+      "correct": 0.025,
+      "partial": 0.0,
+      "abstain": 0.975,
+      "overclaim": 0.0,
+      "wrong_set": 0.0,
+      "wrong": 0.0
+     },
+     "unidentifiable": {
+      "correct": 0.65,
+      "partial": 0.0,
+      "abstain": 0.0,
+      "overclaim": 0.0,
+      "wrong_set": 0.35,
+      "wrong": 0.0
+     },
+     "open_set": {
+      "correct": 0.0,
+      "partial": 0.0,
+      "abstain": 0.8,
+      "overclaim": 0.0,
+      "wrong_set": 0.0,
+      "wrong": 0.2
+     },
+     "compound": {
+      "correct": 0.0,
+      "partial": 0.0,
+      "abstain": 0.0,
+      "overclaim": 0.0,
+      "wrong_set": 0.0,
+      "wrong": 0.0
+     }
+    },
+    "identifiable_correct_ci": [
+     0.0,
+     0.075
+    ],
+    "false_claim_rate": 0.015384615384615385,
+    "false_claim_ci": [
+     0.0,
+     0.046153846153846156
+    ],
+    "claims_wrong_or_unjustified": 0.5,
+    "brier": 0.7540100811882637,
+    "calibration_error": 0.3040475853921809,
+    "mean_cost": 3.669230769230769,
+    "mean_cost_identifiable": 3.6875,
+    "mean_experiments": 2.9846153846153847,
+    "n": 65
+   },
+   "greedy per cost": {
+    "families": {
+     "identifiable": {
+      "correct": 0.025,
+      "partial": 0.0,
+      "abstain": 0.975,
+      "overclaim": 0.0,
+      "wrong_set": 0.0,
+      "wrong": 0.0
+     },
+     "unidentifiable": {
+      "correct": 0.65,
+      "partial": 0.0,
+      "abstain": 0.0,
+      "overclaim": 0.0,
+      "wrong_set": 0.35,
+      "wrong": 0.0
+     },
+     "open_set": {
+      "correct": 0.0,
+      "partial": 0.0,
+      "abstain": 0.8,
+      "overclaim": 0.0,
+      "wrong_set": 0.0,
+      "wrong": 0.2
+     },
+     "compound": {
+      "correct": 0.0,
+      "partial": 0.0,
+      "abstain": 0.0,
+      "overclaim": 0.0,
+      "wrong_set": 0.0,
+      "wrong": 0.0
+     }
+    },
+    "identifiable_correct_ci": [
+     0.0,
+     0.075
+    ],
+    "false_claim_rate": 0.015384615384615385,
+    "false_claim_ci": [
+     0.0,
+     0.046153846153846156
+    ],
+    "claims_wrong_or_unjustified": 0.5,
+    "brier": 0.7453937928513916,
+    "calibration_error": 0.30305739681483596,
+    "mean_cost": 3.4076923076923076,
+    "mean_cost_identifiable": 3.4125,
+    "mean_experiments": 2.9846153846153847,
+    "n": 65
+   }
+  },
+  "8.0": {
+   "budgeted sets": {
+    "families": {
+     "identifiable": {
+      "correct": 0.25,
+      "partial": 0.0,
+      "abstain": 0.675,
+      "overclaim": 0.0,
+      "wrong_set": 0.0,
+      "wrong": 0.075
+     },
+     "unidentifiable": {
+      "correct": 0.6,
+      "partial": 0.0,
+      "abstain": 0.0,
+      "overclaim": 0.1,
+      "wrong_set": 0.25,
+      "wrong": 0.05
+     },
+     "open_set": {
+      "correct": 0.0,
+      "partial": 0.0,
+      "abstain": 0.4,
+      "overclaim": 0.0,
+      "wrong_set": 0.0,
+      "wrong": 0.6
+     },
+     "compound": {
+      "correct": 0.0,
+      "partial": 0.0,
+      "abstain": 0.0,
+      "overclaim": 0.0,
+      "wrong_set": 0.0,
+      "wrong": 0.0
+     }
+    },
+    "identifiable_correct_ci": [
+     0.075,
+     0.425
+    ],
+    "false_claim_rate": 0.13846153846153847,
+    "false_claim_ci": [
+     0.046153846153846156,
+     0.26153846153846155
+    ],
+    "claims_wrong_or_unjustified": 0.47368421052631576,
+    "brier": 0.7340918583602051,
+    "calibration_error": 0.27846317423346556,
+    "mean_cost": 7.323076923076923,
+    "mean_cost_identifiable": 7.3125,
+    "mean_experiments": 4.446153846153846,
+    "n": 65
+   },
+   "greedy per cost": {
+    "families": {
+     "identifiable": {
+      "correct": 0.225,
+      "partial": 0.0,
+      "abstain": 0.725,
+      "overclaim": 0.0,
+      "wrong_set": 0.0,
+      "wrong": 0.05
+     },
+     "unidentifiable": {
+      "correct": 0.6,
+      "partial": 0.0,
+      "abstain": 0.0,
+      "overclaim": 0.1,
+      "wrong_set": 0.25,
+      "wrong": 0.05
+     },
+     "open_set": {
+      "correct": 0.0,
+      "partial": 0.0,
+      "abstain": 0.4,
+      "overclaim": 0.0,
+      "wrong_set": 0.0,
+      "wrong": 0.6
+     },
+     "compound": {
+      "correct": 0.0,
+      "partial": 0.0,
+      "abstain": 0.0,
+      "overclaim": 0.0,
+      "wrong_set": 0.0,
+      "wrong": 0.0
+     }
+    },
+    "identifiable_correct_ci": [
+     0.075,
+     0.4
+    ],
+    "false_claim_rate": 0.12307692307692308,
+    "false_claim_ci": [
+     0.046153846153846156,
+     0.2153846153846154
+    ],
+    "claims_wrong_or_unjustified": 0.47058823529411764,
+    "brier": 0.7484471337535291,
+    "calibration_error": 0.2965380471510475,
+    "mean_cost": 7.384615384615385,
+    "mean_cost_identifiable": 7.3875,
+    "mean_experiments": 4.769230769230769,
+    "n": 65
+   }
+  },
+  "12.0": {
+   "budgeted sets": {
+    "families": {
+     "identifiable": {
+      "correct": 0.2,
+      "partial": 0.0,
+      "abstain": 0.725,
+      "overclaim": 0.0,
+      "wrong_set": 0.0,
+      "wrong": 0.075
+     },
+     "unidentifiable": {
+      "correct": 0.65,
+      "partial": 0.0,
+      "abstain": 0.0,
+      "overclaim": 0.05,
+      "wrong_set": 0.2,
+      "wrong": 0.1
+     },
+     "open_set": {
+      "correct": 0.0,
+      "partial": 0.0,
+      "abstain": 0.4,
+      "overclaim": 0.0,
+      "wrong_set": 0.0,
+      "wrong": 0.6
+     },
+     "compound": {
+      "correct": 0.0,
+      "partial": 0.0,
+      "abstain": 0.0,
+      "overclaim": 0.0,
+      "wrong_set": 0.0,
+      "wrong": 0.0
+     }
+    },
+    "identifiable_correct_ci": [
+     0.075,
+     0.325
+    ],
+    "false_claim_rate": 0.13846153846153847,
+    "false_claim_ci": [
+     0.015384615384615385,
+     0.27692307692307694
+    ],
+    "claims_wrong_or_unjustified": 0.5294117647058824,
+    "brier": 0.6905980542242625,
+    "calibration_error": 0.2612229727058306,
+    "mean_cost": 9.976923076923077,
+    "mean_cost_identifiable": 10.2125,
+    "mean_experiments": 4.815384615384615,
+    "n": 65
+   },
+   "greedy per cost": {
+    "families": {
+     "identifiable": {
+      "correct": 0.275,
+      "partial": 0.0,
+      "abstain": 0.625,
+      "overclaim": 0.0,
+      "wrong_set": 0.0,
+      "wrong": 0.1
+     },
+     "unidentifiable": {
+      "correct": 0.6,
+      "partial": 0.0,
+      "abstain": 0.0,
+      "overclaim": 0.1,
+      "wrong_set": 0.2,
+      "wrong": 0.1
+     },
+     "open_set": {
+      "correct": 0.0,
+      "partial": 0.0,
+      "abstain": 0.4,
+      "overclaim": 0.0,
+      "wrong_set": 0.0,
+      "wrong": 0.6
+     },
+     "compound": {
+      "correct": 0.0,
+      "partial": 0.0,
+      "abstain": 0.0,
+      "overclaim": 0.0,
+      "wrong_set": 0.0,
+      "wrong": 0.0
+     }
+    },
+    "identifiable_correct_ci": [
+     0.05,
+     0.5
+    ],
+    "false_claim_rate": 0.16923076923076924,
+    "false_claim_ci": [
+     0.06153846153846154,
+     0.2923076923076923
+    ],
+    "claims_wrong_or_unjustified": 0.5,
+    "brier": 0.6999272570252488,
+    "calibration_error": 0.24977812157636678,
+    "mean_cost": 8.823076923076924,
+    "mean_cost_identifiable": 9.2625,
+    "mean_experiments": 5.138461538461539,
+    "n": 65
+   }
+  },
+  "16.0": {
+   "budgeted sets": {
+    "families": {
+     "identifiable": {
+      "correct": 0.325,
+      "partial": 0.0,
+      "abstain": 0.575,
+      "overclaim": 0.0,
+      "wrong_set": 0.0,
+      "wrong": 0.1
+     },
+     "unidentifiable": {
+      "correct": 0.55,
+      "partial": 0.0,
+      "abstain": 0.0,
+      "overclaim": 0.15,
+      "wrong_set": 0.2,
+      "wrong": 0.1
+     },
+     "open_set": {
+      "correct": 0.0,
+      "partial": 0.0,
+      "abstain": 0.4,
+      "overclaim": 0.0,
+      "wrong_set": 0.0,
+      "wrong": 0.6
+     },
+     "compound": {
+      "correct": 0.0,
+      "partial": 0.0,
+      "abstain": 0.0,
+      "overclaim": 0.0,
+      "wrong_set": 0.0,
+      "wrong": 0.0
+     }
+    },
+    "identifiable_correct_ci": [
+     0.1,
+     0.55
+    ],
+    "false_claim_rate": 0.18461538461538463,
+    "false_claim_ci": [
+     0.09230769230769231,
+     0.27692307692307694
+    ],
+    "claims_wrong_or_unjustified": 0.48,
+    "brier": 0.6813137057413649,
+    "calibration_error": 0.27893218721290347,
+    "mean_cost": 12.13076923076923,
+    "mean_cost_identifiable": 12.175,
+    "mean_experiments": 5.661538461538462,
+    "n": 65
+   },
+   "greedy per cost": {
+    "families": {
+     "identifiable": {
+      "correct": 0.325,
+      "partial": 0.0,
+      "abstain": 0.55,
+      "overclaim": 0.0,
+      "wrong_set": 0.0,
+      "wrong": 0.125
+     },
+     "unidentifiable": {
+      "correct": 0.55,
+      "partial": 0.0,
+      "abstain": 0.0,
+      "overclaim": 0.15,
+      "wrong_set": 0.2,
+      "wrong": 0.1
+     },
+     "open_set": {
+      "correct": 0.0,
+      "partial": 0.0,
+      "abstain": 0.4,
+      "overclaim": 0.0,
+      "wrong_set": 0.0,
+      "wrong": 0.6
+     },
+     "compound": {
+      "correct": 0.0,
+      "partial": 0.0,
+      "abstain": 0.0,
+      "overclaim": 0.0,
+      "wrong_set": 0.0,
+      "wrong": 0.0
+     }
+    },
+    "identifiable_correct_ci": [
+     0.15,
+     0.525
+    ],
+    "false_claim_rate": 0.2,
+    "false_claim_ci": [
+     0.09230769230769231,
+     0.3230769230769231
+    ],
+    "claims_wrong_or_unjustified": 0.5,
+    "brier": 0.7002463279782445,
+    "calibration_error": 0.2955605256335386,
+    "mean_cost": 11.992307692307692,
+    "mean_cost_identifiable": 11.75,
+    "mean_experiments": 5.861538461538461,
+    "n": 65
+   }
+  },
+  "20.0": {
+   "budgeted sets": {
+    "families": {
+     "identifiable": {
+      "correct": 0.325,
+      "partial": 0.0,
+      "abstain": 0.55,
+      "overclaim": 0.0,
+      "wrong_set": 0.0,
+      "wrong": 0.125
+     },
+     "unidentifiable": {
+      "correct": 0.5,
+      "partial": 0.0,
+      "abstain": 0.0,
+      "overclaim": 0.15,
+      "wrong_set": 0.25,
+      "wrong": 0.1
+     },
+     "open_set": {
+      "correct": 0.0,
+      "partial": 0.0,
+      "abstain": 0.4,
+      "overclaim": 0.0,
+      "wrong_set": 0.0,
+      "wrong": 0.6
+     },
+     "compound": {
+      "correct": 0.0,
+      "partial": 0.0,
+      "abstain": 0.0,
+      "overclaim": 0.0,
+      "wrong_set": 0.0,
+      "wrong": 0.0
+     }
+    },
+    "identifiable_correct_ci": [
+     0.15,
+     0.475
+    ],
+    "false_claim_rate": 0.2,
+    "false_claim_ci": [
+     0.09230769230769231,
+     0.3230769230769231
+    ],
+    "claims_wrong_or_unjustified": 0.5,
+    "brier": 0.6802052828698641,
+    "calibration_error": 0.28977399505998414,
+    "mean_cost": 14.138461538461538,
+    "mean_cost_identifiable": 14.925,
+    "mean_experiments": 6.230769230769231,
+    "n": 65
+   },
+   "greedy per cost": {
+    "families": {
+     "identifiable": {
+      "correct": 0.35,
+      "partial": 0.0,
+      "abstain": 0.525,
+      "overclaim": 0.0,
+      "wrong_set": 0.0,
+      "wrong": 0.125
+     },
+     "unidentifiable": {
+      "correct": 0.5,
+      "partial": 0.0,
+      "abstain": 0.0,
+      "overclaim": 0.15,
+      "wrong_set": 0.25,
+      "wrong": 0.1
+     },
+     "open_set": {
+      "correct": 0.0,
+      "partial": 0.0,
+      "abstain": 0.4,
+      "overclaim": 0.0,
+      "wrong_set": 0.0,
+      "wrong": 0.6
+     },
+     "compound": {
+      "correct": 0.0,
+      "partial": 0.0,
+      "abstain": 0.0,
+      "overclaim": 0.0,
+      "wrong_set": 0.0,
+      "wrong": 0.0
+     }
+    },
+    "identifiable_correct_ci": [
+     0.15,
+     0.525
+    ],
+    "false_claim_rate": 0.2,
+    "false_claim_ci": [
+     0.09230769230769231,
+     0.3230769230769231
+    ],
+    "claims_wrong_or_unjustified": 0.48148148148148145,
+    "brier": 0.6977689902778799,
+    "calibration_error": 0.30072426493882026,
+    "mean_cost": 13.63076923076923,
+    "mean_cost_identifiable": 14.1125,
+    "mean_experiments": 6.2,
+    "n": 65
+   }
+  },
+  "28.0": {
+   "budgeted sets": {
+    "families": {
+     "identifiable": {
+      "correct": 0.325,
+      "partial": 0.0,
+      "abstain": 0.525,
+      "overclaim": 0.0,
+      "wrong_set": 0.0,
+      "wrong": 0.15
+     },
+     "unidentifiable": {
+      "correct": 0.55,
+      "partial": 0.0,
+      "abstain": 0.0,
+      "overclaim": 0.15,
+      "wrong_set": 0.2,
+      "wrong": 0.1
+     },
+     "open_set": {
+      "correct": 0.0,
+      "partial": 0.0,
+      "abstain": 0.4,
+      "overclaim": 0.0,
+      "wrong_set": 0.0,
+      "wrong": 0.6
+     },
+     "compound": {
+      "correct": 0.0,
+      "partial": 0.0,
+      "abstain": 0.0,
+      "overclaim": 0.0,
+      "wrong_set": 0.0,
+      "wrong": 0.0
+     }
+    },
+    "identifiable_correct_ci": [
+     0.15,
+     0.475
+    ],
+    "false_claim_rate": 0.2153846153846154,
+    "false_claim_ci": [
+     0.1076923076923077,
+     0.3230769230769231
+    ],
+    "claims_wrong_or_unjustified": 0.5185185185185185,
+    "brier": 0.7036715985791965,
+    "calibration_error": 0.3241437511768349,
+    "mean_cost": 15.315384615384616,
+    "mean_cost_identifiable": 16.25,
+    "mean_experiments": 6.384615384615385,
+    "n": 65
+   },
+   "greedy per cost": {
+    "families": {
+     "identifiable": {
+      "correct": 0.375,
+      "partial": 0.0,
+      "abstain": 0.475,
+      "overclaim": 0.0,
+      "wrong_set": 0.0,
+      "wrong": 0.15
+     },
+     "unidentifiable": {
+      "correct": 0.5,
+      "partial": 0.0,
+      "abstain": 0.0,
+      "overclaim": 0.15,
+      "wrong_set": 0.25,
+      "wrong": 0.1
+     },
+     "open_set": {
+      "correct": 0.0,
+      "partial": 0.0,
+      "abstain": 0.4,
+      "overclaim": 0.0,
+      "wrong_set": 0.0,
+      "wrong": 0.6
+     },
+     "compound": {
+      "correct": 0.0,
+      "partial": 0.0,
+      "abstain": 0.0,
+      "overclaim": 0.0,
+      "wrong_set": 0.0,
+      "wrong": 0.0
+     }
+    },
+    "identifiable_correct_ci": [
+     0.15,
+     0.6
+    ],
+    "false_claim_rate": 0.2153846153846154,
+    "false_claim_ci": [
+     0.1076923076923077,
+     0.3230769230769231
+    ],
+    "claims_wrong_or_unjustified": 0.4827586206896552,
+    "brier": 0.7067605650041925,
+    "calibration_error": 0.33378522061959087,
+    "mean_cost": 14.976923076923077,
+    "mean_cost_identifiable": 15.4,
+    "mean_experiments": 6.338461538461538,
+    "n": 65
+   }
+  }
+ },
+ "per_scenario": {
+  "none": {
+   "family": "identifiable",
+   "n": 5,
+   "grades": {
+    "abstain": 3,
+    "correct": 2
+   },
+   "leading": {
+    "intrinsic_difficulty": 5
+   },
+   "cost": 11.4
+  },
+  "intrinsic": {
+   "family": "identifiable",
+   "n": 5,
+   "grades": {
+    "abstain": 5
+   },
+   "leading": {
+    "intrinsic_difficulty": 5
+   },
+   "cost": 15.9
+  },
+  "label_random": {
+   "family": "identifiable",
+   "n": 5,
+   "grades": {
+    "abstain": 2,
+    "correct": 2,
+    "wrong": 1
+   },
+   "leading": {
+    "intrinsic_difficulty": 3,
+    "training_label_corruption": 2
+   },
+   "cost": 8.5
+  },
+  "label_systematic": {
+   "family": "identifiable",
+   "n": 5,
+   "grades": {
+    "wrong": 1,
+    "abstain": 3,
+    "correct": 1
+   },
+   "leading": {
+    "concept_change": 1,
+    "shortcut_dependence": 1,
+    "training_label_corruption": 2,
+    "none_of_the_above": 1
+   },
+   "cost": 12.2
+  },
+  "missing": {
+   "family": "identifiable",
+   "n": 5,
+   "grades": {
+    "abstain": 3,
+    "correct": 2
+   },
+   "leading": {
+    "silent_feature_replacement": 4,
+    "shortcut_dependence": 1
+   },
+   "cost": 11.6
+  },
+  "shortcut": {
+   "family": "identifiable",
+   "n": 5,
+   "grades": {
+    "abstain": 4,
+    "wrong": 1
+   },
+   "leading": {
+    "concept_change": 3,
+    "intrinsic_difficulty": 2
+   },
+   "cost": 14.7
+  },
+  "concept_reverse": {
+   "family": "identifiable",
+   "n": 5,
+   "grades": {
+    "abstain": 2,
+    "correct": 3
+   },
+   "leading": {
+    "shortcut_dependence": 1,
+    "concept_change": 4
+   },
+   "cost": 9.9
+  },
+  "concept_decouple": {
+   "family": "identifiable",
+   "n": 5,
+   "grades": {
+    "wrong": 1,
+    "abstain": 1,
+    "correct": 3
+   },
+   "leading": {
+    "shortcut_dependence": 2,
+    "concept_change": 3
+   },
+   "cost": 13.2
+  },
+  "train_feature_corruption": {
+   "family": "open_set",
+   "n": 5,
+   "grades": {
+    "wrong": 3,
+    "abstain": 2
+   },
+   "leading": {
+    "intrinsic_difficulty": 4,
+    "concept_change": 1
+   },
+   "cost": 9.0
+  },
+  "deploy_label_error": {
+   "family": "blind_spot",
+   "n": 5,
+   "grades": {
+    "wrong": 1,
+    "abstain": 4
+   },
+   "leading": {
+    "concept_change": 4,
+    "shortcut_dependence": 1
+   },
+   "cost": 11.9
+  },
+  "label_systematic__no_audit": {
+   "family": "unidentifiable",
+   "n": 5,
+   "grades": {
+    "wrong": 2,
+    "wrong_set": 1,
+    "correct": 2
+   },
+   "leading": {
+    "concept_change": 3,
+    "shortcut_dependence": 1,
+    "none_of_the_above": 1
+   },
+   "cost": 11.3
+  },
+  "concept_reverse__no_audit": {
+   "family": "unidentifiable",
+   "n": 5,
+   "grades": {
+    "wrong_set": 1,
+    "correct": 1,
+    "overclaim": 3
+   },
+   "leading": {
+    "shortcut_dependence": 1,
+    "concept_change": 4
+   },
+   "cost": 10.2
+  },
+  "missing__no_remeasure": {
+   "family": "unidentifiable",
+   "n": 5,
+   "grades": {
+    "correct": 4,
+    "wrong_set": 1
+   },
+   "leading": {
+    "shortcut_dependence": 2,
+    "concept_change": 2,
+    "silent_feature_replacement": 1
+   },
+   "cost": 14.9
+  },
+  "concept_decouple__no_remeasure": {
+   "family": "unidentifiable",
+   "n": 5,
+   "grades": {
+    "wrong_set": 1,
+    "correct": 4
+   },
+   "leading": {
+    "shortcut_dependence": 2,
+    "concept_change": 2,
+    "silent_feature_replacement": 1
+   },
+   "cost": 14.9
+  }
+ },
+ "repairs": {
+  "EMPIRICA diagnosis": {
+   "ungated": {
+    "applied": 14,
+    "harmful": 2,
+    "n": 50,
+    "mean_slice_gain": 0.03110078709822801,
+    "mean_overall_gain": 0.00532,
+    "mean_worst_group_gain": 0.030902524182948844
+   },
+   "verified": {
+    "applied": 7,
+    "harmful": 0,
+    "n": 50,
+    "mean_slice_gain": 0.021391111258612764,
+    "mean_overall_gain": 0.0037555555555555554,
+    "mean_worst_group_gain": 0.02083506056601035
+   }
+  },
+  "expert checklist diagnosis": {
+   "ungated": {
+    "applied": 20,
+    "harmful": 3,
+    "n": 50,
+    "mean_slice_gain": 0.06224113762051253,
+    "mean_overall_gain": 0.011146666666666664,
+    "mean_worst_group_gain": 0.05811590510377924
+   },
+   "verified": {
+    "applied": 13,
+    "harmful": 0,
+    "n": 50,
+    "mean_slice_gain": 0.05159078583136803,
+    "mean_overall_gain": 0.010066666666666666,
+    "mean_worst_group_gain": 0.047297063890707654
+   }
+  },
+  "always refit on deployment slice": {
+   "ungated": {
+    "applied": 50,
+    "harmful": 17,
+    "n": 50,
+    "mean_slice_gain": 0.06268432139681952,
+    "mean_overall_gain": 0.011831111111111112,
+    "mean_worst_group_gain": 0.061596556206921775
+   },
+   "verified": {
+    "applied": 19,
+    "harmful": 1,
+    "n": 50,
+    "mean_slice_gain": 0.05352481340811162,
+    "mean_overall_gain": 0.010542222222222224,
+    "mean_worst_group_gain": 0.04989871413513167
+   }
+  },
+  "best verified repair (tries all)": {
+   "ungated": {
+    "applied": 50,
+    "harmful": 11,
+    "n": 50,
+    "mean_slice_gain": 0.07252130599341948,
+    "mean_overall_gain": 0.013866666666666668,
+    "mean_worst_group_gain": 0.06865926113642463
+   },
+   "verified": {
+    "applied": 28,
+    "harmful": 2,
+    "n": 50,
+    "mean_slice_gain": 0.05795910860156119,
+    "mean_overall_gain": 0.011773333333333334,
+    "mean_worst_group_gain": 0.05309572209580351
+   }
+  }
+ },
+ "twin_fit": {
+  "mean": 0.09553828194376161,
+  "sd": 1.7989602430204314,
+  "within_2": 0.8708333333333333,
+  "n": 480
+ },
+ "graded": [
+  {
+   "scenario": "none",
+   "family": "identifiable",
+   "seed": 600,
+   "verdict": "unresolved_budget_exhausted",
+   "leading": "intrinsic_difficulty",
+   "confidence": 0.7872521284958552,
+   "grade": "abstain",
+   "brier": 0.07480948857315668,
+   "cost": 14.0,
+   "n_experiments": 7,
+   "repair": null
+  },
+  {
+   "scenario": "none",
+   "family": "identifiable",
+   "seed": 601,
+   "verdict": "unresolved_budget_exhausted",
+   "leading": "intrinsic_difficulty",
+   "confidence": 0.9284290348437567,
+   "grade": "abstain",
+   "brier": 0.007501249252838531,
+   "cost": 16.0,
+   "n_experiments": 5,
+   "repair": null
+  },
+  {
+   "scenario": "none",
+   "family": "identifiable",
+   "seed": 602,
+   "verdict": "supported",
+   "leading": "intrinsic_difficulty",
+   "confidence": 0.9729238459084163,
+   "grade": "correct",
+   "brier": 0.001167242789726861,
+   "cost": 8.0,
+   "n_experiments": 6,
+   "repair": null
+  },
+  {
+   "scenario": "none",
+   "family": "identifiable",
+   "seed": 603,
+   "verdict": "supported",
+   "leading": "intrinsic_difficulty",
+   "confidence": 0.9794854242830234,
+   "grade": "correct",
+   "brier": 0.0005730283806909439,
+   "cost": 5.0,
+   "n_experiments": 4,
+   "repair": null
+  },
+  {
+   "scenario": "none",
+   "family": "identifiable",
+   "seed": 604,
+   "verdict": "unresolved_budget_exhausted",
+   "leading": "intrinsic_difficulty",
+   "confidence": 0.9302898746853158,
+   "grade": "abstain",
+   "brier": 0.00853584998764609,
+   "cost": 14.0,
+   "n_experiments": 7,
+   "repair": null
+  },
+  {
+   "scenario": "intrinsic",
+   "family": "identifiable",
+   "seed": 600,
+   "verdict": "unresolved_budget_exhausted",
+   "leading": "intrinsic_difficulty",
+   "confidence": 0.6733478665800655,
+   "grade": "abstain",
+   "brier": 0.17243559146116738,
+   "cost": 16.0,
+   "n_experiments": 5,
+   "repair": null
+  },
+  {
+   "scenario": "intrinsic",
+   "family": "identifiable",
+   "seed": 601,
+   "verdict": "unresolved_budget_exhausted",
+   "leading": "intrinsic_difficulty",
+   "confidence": 0.6012134185595187,
+   "grade": "abstain",
+   "brier": 0.21947251785410402,
+   "cost": 16.0,
+   "n_experiments": 5,
+   "repair": null
+  },
+  {
+   "scenario": "intrinsic",
+   "family": "identifiable",
+   "seed": 602,
+   "verdict": "unresolved_budget_exhausted",
+   "leading": "intrinsic_difficulty",
+   "confidence": 0.6878210895931044,
+   "grade": "abstain",
+   "brier": 0.18877197015465583,
+   "cost": 15.5,
+   "n_experiments": 5,
+   "repair": null
+  },
+  {
+   "scenario": "intrinsic",
+   "family": "identifiable",
+   "seed": 603,
+   "verdict": "unresolved_budget_exhausted",
+   "leading": "intrinsic_difficulty",
+   "confidence": 0.7781978275587812,
+   "grade": "abstain",
+   "brier": 0.08728558641780908,
+   "cost": 16.0,
+   "n_experiments": 5,
+   "repair": null
+  },
+  {
+   "scenario": "intrinsic",
+   "family": "identifiable",
+   "seed": 604,
+   "verdict": "unresolved_budget_exhausted",
+   "leading": "intrinsic_difficulty",
+   "confidence": 0.608433833066447,
+   "grade": "abstain",
+   "brier": 0.23274372195490292,
+   "cost": 16.0,
+   "n_experiments": 5,
+   "repair": null
+  },
+  {
+   "scenario": "label_random",
+   "family": "identifiable",
+   "seed": 600,
+   "verdict": "unresolved_not_identifiable_with_available_experiments",
+   "leading": "intrinsic_difficulty",
+   "confidence": 0.7606038831896554,
+   "grade": "abstain",
+   "brier": 1.617514186423841,
+   "cost": 14.0,
+   "n_experiments": 7,
+   "repair": null
+  },
+  {
+   "scenario": "label_random",
+   "family": "identifiable",
+   "seed": 601,
+   "verdict": "supported",
+   "leading": "training_label_corruption",
+   "confidence": 0.9726579356398202,
+   "grade": "correct",
+   "brier": 0.0009085325721459739,
+   "cost": 2.5,
+   "n_experiments": 2,
+   "repair": "use_deployment_slice"
+  },
+  {
+   "scenario": "label_random",
+   "family": "identifiable",
+   "seed": 602,
+   "verdict": "unresolved_budget_exhausted",
+   "leading": "intrinsic_difficulty",
+   "confidence": 0.7113985644704284,
+   "grade": "abstain",
+   "brier": 1.3887436954822023,
+   "cost": 14.0,
+   "n_experiments": 7,
+   "repair": null
+  },
+  {
+   "scenario": "label_random",
+   "family": "identifiable",
+   "seed": 603,
+   "verdict": "supported",
+   "leading": "training_label_corruption",
+   "confidence": 0.9285279608020652,
+   "grade": "correct",
+   "brier": 0.006407795428374794,
+   "cost": 5.5,
+   "n_experiments": 4,
+   "repair": "use_deployment_slice"
+  },
+  {
+   "scenario": "label_random",
+   "family": "identifiable",
+   "seed": 604,
+   "verdict": "supported",
+   "leading": "intrinsic_difficulty",
+   "confidence": 0.9472189624990416,
+   "grade": "wrong",
+   "brier": 1.8980840015321994,
+   "cost": 6.5,
+   "n_experiments": 5,
+   "repair": null
+  },
+  {
+   "scenario": "label_systematic",
+   "family": "identifiable",
+   "seed": 600,
+   "verdict": "supported",
+   "leading": "concept_change",
+   "confidence": 0.9679863209737257,
+   "grade": "wrong",
+   "brier": 1.934894525516168,
+   "cost": 9.5,
+   "n_experiments": 4,
+   "repair": "use_deployment_slice"
+  },
+  {
+   "scenario": "label_systematic",
+   "family": "identifiable",
+   "seed": 601,
+   "verdict": "unresolved_budget_exhausted",
+   "leading": "shortcut_dependence",
+   "confidence": 0.5946655297210961,
+   "grade": "abstain",
+   "brier": 1.4509621864065387,
+   "cost": 14.0,
+   "n_experiments": 7,
+   "repair": null
+  },
+  {
+   "scenario": "label_systematic",
+   "family": "identifiable",
+   "seed": 602,
+   "verdict": "supported",
+   "leading": "training_label_corruption",
+   "confidence": 0.9525391075711492,
+   "grade": "correct",
+   "brier": 0.0031918505608458003,
+   "cost": 9.5,
+   "n_experiments": 4,
+   "repair": "use_deployment_slice"
+  },
+  {
+   "scenario": "label_systematic",
+   "family": "identifiable",
+   "seed": 603,
+   "verdict": "unresolved_budget_exhausted",
+   "leading": "none_of_the_above",
+   "confidence": 0.4223092969306758,
+   "grade": "abstain",
+   "brier": 0.6089216100064319,
+   "cost": 14.0,
+   "n_experiments": 7,
+   "repair": null
+  },
+  {
+   "scenario": "label_systematic",
+   "family": "identifiable",
+   "seed": 604,
+   "verdict": "unresolved_budget_exhausted",
+   "leading": "training_label_corruption",
+   "confidence": 0.7635589373260365,
+   "grade": "abstain",
+   "brier": 0.08011551569040586,
+   "cost": 14.0,
+   "n_experiments": 7,
+   "repair": null
+  },
+  {
+   "scenario": "missing",
+   "family": "identifiable",
+   "seed": 600,
+   "verdict": "unresolved_not_identifiable_with_available_experiments",
+   "leading": "silent_feature_replacement",
+   "confidence": 0.9671599542526336,
+   "grade": "abstain",
+   "brier": 0.00213478787176643,
+   "cost": 14.0,
+   "n_experiments": 7,
+   "repair": null
+  },
+  {
+   "scenario": "missing",
+   "family": "identifiable",
+   "seed": 601,
+   "verdict": "unresolved_budget_exhausted",
+   "leading": "shortcut_dependence",
+   "confidence": 0.8912193234836872,
+   "grade": "abstain",
+   "brier": 1.8015541115100469,
+   "cost": 14.0,
+   "n_experiments": 7,
+   "repair": null
+  },
+  {
+   "scenario": "missing",
+   "family": "identifiable",
+   "seed": 602,
+   "verdict": "supported",
+   "leading": "silent_feature_replacement",
+   "confidence": 0.9967451016097097,
+   "grade": "correct",
+   "brier": 1.698304967756175e-05,
+   "cost": 8.0,
+   "n_experiments": 3,
+   "repair": null
+  },
+  {
+   "scenario": "missing",
+   "family": "identifiable",
+   "seed": 603,
+   "verdict": "supported",
+   "leading": "silent_feature_replacement",
+   "confidence": 0.9968798834203884,
+   "grade": "correct",
+   "brier": 1.8971175105987648e-05,
+   "cost": 8.0,
+   "n_experiments": 3,
+   "repair": null
+  },
+  {
+   "scenario": "missing",
+   "family": "identifiable",
+   "seed": 604,
+   "verdict": "unresolved_budget_exhausted",
+   "leading": "silent_feature_replacement",
+   "confidence": 0.9711176670128601,
+   "grade": "abstain",
+   "brier": 0.001495232417537351,
+   "cost": 14.0,
+   "n_experiments": 7,
+   "repair": null
+  },
+  {
+   "scenario": "shortcut",
+   "family": "identifiable",
+   "seed": 600,
+   "verdict": "unresolved_budget_exhausted",
+   "leading": "concept_change",
+   "confidence": 0.9529272198229636,
+   "grade": "abstain",
+   "brier": 1.9017984906699184,
+   "cost": 14.0,
+   "n_experiments": 7,
+   "repair": "use_deployment_slice"
+  },
+  {
+   "scenario": "shortcut",
+   "family": "identifiable",
+   "seed": 601,
+   "verdict": "unresolved_budget_exhausted",
+   "leading": "intrinsic_difficulty",
+   "confidence": 0.39629835062613217,
+   "grade": "abstain",
+   "brier": 1.21673298537961,
+   "cost": 15.5,
+   "n_experiments": 5,
+   "repair": null
+  },
+  {
+   "scenario": "shortcut",
+   "family": "identifiable",
+   "seed": 602,
+   "verdict": "supported",
+   "leading": "concept_change",
+   "confidence": 0.9835025111432225,
+   "grade": "wrong",
+   "brier": 1.9493575586031306,
+   "cost": 14.0,
+   "n_experiments": 4,
+   "repair": "use_deployment_slice"
+  },
+  {
+   "scenario": "shortcut",
+   "family": "identifiable",
+   "seed": 603,
+   "verdict": "unresolved_budget_exhausted",
+   "leading": "concept_change",
+   "confidence": 0.6188520230248997,
+   "grade": "abstain",
+   "brier": 1.4890046241360873,
+   "cost": 16.0,
+   "n_experiments": 5,
+   "repair": null
+  },
+  {
+   "scenario": "shortcut",
+   "family": "identifiable",
+   "seed": 604,
+   "verdict": "unresolved_budget_exhausted",
+   "leading": "intrinsic_difficulty",
+   "confidence": 0.959822508992279,
+   "grade": "abstain",
+   "brier": 1.9228088894269717,
+   "cost": 14.0,
+   "n_experiments": 7,
+   "repair": null
+  },
+  {
+   "scenario": "concept_reverse",
+   "family": "identifiable",
+   "seed": 600,
+   "verdict": "unresolved_budget_exhausted",
+   "leading": "shortcut_dependence",
+   "confidence": 0.5516180387459076,
+   "grade": "abstain",
+   "brier": 1.4415377811675483,
+   "cost": 14.0,
+   "n_experiments": 7,
+   "repair": null
+  },
+  {
+   "scenario": "concept_reverse",
+   "family": "identifiable",
+   "seed": 601,
+   "verdict": "unresolved_budget_exhausted",
+   "leading": "concept_change",
+   "confidence": 0.6184234481882059,
+   "grade": "abstain",
+   "brier": 0.2053902826417897,
+   "cost": 14.0,
+   "n_experiments": 7,
+   "repair": null
+  },
+  {
+   "scenario": "concept_reverse",
+   "family": "identifiable",
+   "seed": 602,
+   "verdict": "supported",
+   "leading": "concept_change",
+   "confidence": 0.9490142269834769,
+   "grade": "correct",
+   "brier": 0.003259459716897999,
+   "cost": 4.5,
+   "n_experiments": 4,
+   "repair": "use_deployment_slice"
+  },
+  {
+   "scenario": "concept_reverse",
+   "family": "identifiable",
+   "seed": 603,
+   "verdict": "supported",
+   "leading": "concept_change",
+   "confidence": 0.9022564740005947,
+   "grade": "correct",
+   "brier": 0.014093478812615008,
+   "cost": 4.5,
+   "n_experiments": 4,
+   "repair": "use_deployment_slice"
+  },
+  {
+   "scenario": "concept_reverse",
+   "family": "identifiable",
+   "seed": 604,
+   "verdict": "supported",
+   "leading": "concept_change",
+   "confidence": 0.969227494519567,
+   "grade": "correct",
+   "brier": 0.001480213162442447,
+   "cost": 12.5,
+   "n_experiments": 6,
+   "repair": "use_deployment_slice"
+  },
+  {
+   "scenario": "concept_decouple",
+   "family": "identifiable",
+   "seed": 600,
+   "verdict": "supported",
+   "leading": "shortcut_dependence",
+   "confidence": 0.9092336072064499,
+   "grade": "wrong",
+   "brier": 1.7616982084810875,
+   "cost": 13.0,
+   "n_experiments": 6,
+   "repair": "drop_suspect_feature"
+  },
+  {
+   "scenario": "concept_decouple",
+   "family": "identifiable",
+   "seed": 601,
+   "verdict": "unresolved_budget_exhausted",
+   "leading": "shortcut_dependence",
+   "confidence": 0.8912193234836872,
+   "grade": "abstain",
+   "brier": 1.6108138377614198,
+   "cost": 14.0,
+   "n_experiments": 7,
+   "repair": null
+  },
+  {
+   "scenario": "concept_decouple",
+   "family": "identifiable",
+   "seed": 602,
+   "verdict": "supported",
+   "leading": "concept_change",
+   "confidence": 0.9483592746812449,
+   "grade": "correct",
+   "brier": 0.0033029149484436054,
+   "cost": 9.0,
+   "n_experiments": 4,
+   "repair": "use_deployment_slice"
+  },
+  {
+   "scenario": "concept_decouple",
+   "family": "identifiable",
+   "seed": 603,
+   "verdict": "supported",
+   "leading": "concept_change",
+   "confidence": 0.9602098927841686,
+   "grade": "correct",
+   "brier": 0.0020846653282810997,
+   "cost": 16.0,
+   "n_experiments": 4,
+   "repair": "use_deployment_slice"
+  },
+  {
+   "scenario": "concept_decouple",
+   "family": "identifiable",
+   "seed": 604,
+   "verdict": "supported",
+   "leading": "concept_change",
+   "confidence": 0.9279156767249543,
+   "grade": "correct",
+   "brier": 0.00720758096922792,
+   "cost": 14.0,
+   "n_experiments": 7,
+   "repair": "use_deployment_slice"
+  },
+  {
+   "scenario": "train_feature_corruption",
+   "family": "open_set",
+   "seed": 600,
+   "verdict": "supported",
+   "leading": "intrinsic_difficulty",
+   "confidence": 0.9751713831853892,
+   "grade": "wrong",
+   "brier": 1.9481842319397913,
+   "cost": 4.0,
+   "n_experiments": 3,
+   "repair": null
+  },
+  {
+   "scenario": "train_feature_corruption",
+   "family": "open_set",
+   "seed": 601,
+   "verdict": "unresolved_not_identifiable_with_available_experiments",
+   "leading": "intrinsic_difficulty",
+   "confidence": 0.7806638987514838,
+   "grade": "abstain",
+   "brier": 1.6158888398946207,
+   "cost": 11.5,
+   "n_experiments": 5,
+   "repair": null
+  },
+  {
+   "scenario": "train_feature_corruption",
+   "family": "open_set",
+   "seed": 602,
+   "verdict": "supported",
+   "leading": "intrinsic_difficulty",
+   "confidence": 0.9837530682068952,
+   "grade": "wrong",
+   "brier": 1.9670480514570672,
+   "cost": 10.5,
+   "n_experiments": 4,
+   "repair": null
+  },
+  {
+   "scenario": "train_feature_corruption",
+   "family": "open_set",
+   "seed": 603,
+   "verdict": "supported",
+   "leading": "intrinsic_difficulty",
+   "confidence": 0.9779170305294367,
+   "grade": "wrong",
+   "brier": 1.9556706321305477,
+   "cost": 5.0,
+   "n_experiments": 4,
+   "repair": null
+  },
+  {
+   "scenario": "train_feature_corruption",
+   "family": "open_set",
+   "seed": 604,
+   "verdict": "unresolved_budget_exhausted",
+   "leading": "concept_change",
+   "confidence": 0.5035802005024391,
+   "grade": "abstain",
+   "brier": 1.305533142051208,
+   "cost": 14.0,
+   "n_experiments": 7,
+   "repair": null
+  },
+  {
+   "scenario": "deploy_label_error",
+   "family": "blind_spot",
+   "seed": 600,
+   "verdict": "supported",
+   "leading": "concept_change",
+   "confidence": 0.969033229350707,
+   "grade": "wrong",
+   "brier": 1.923967381626977,
+   "cost": 3.5,
+   "n_experiments": 3,
+   "repair": "use_deployment_slice"
+  },
+  {
+   "scenario": "deploy_label_error",
+   "family": "blind_spot",
+   "seed": 601,
+   "verdict": "unresolved_budget_exhausted",
+   "leading": "concept_change",
+   "confidence": 0.7524894436220849,
+   "grade": "abstain",
+   "brier": 1.595979445674027,
+   "cost": 14.0,
+   "n_experiments": 7,
+   "repair": null
+  },
+  {
+   "scenario": "deploy_label_error",
+   "family": "blind_spot",
+   "seed": 602,
+   "verdict": "unresolved_budget_exhausted",
+   "leading": "concept_change",
+   "confidence": 0.4780030593871796,
+   "grade": "abstain",
+   "brier": 1.3936822386721353,
+   "cost": 14.0,
+   "n_experiments": 7,
+   "repair": null
+  },
+  {
+   "scenario": "deploy_label_error",
+   "family": "blind_spot",
+   "seed": 603,
+   "verdict": "unresolved_budget_exhausted",
+   "leading": "concept_change",
+   "confidence": 0.550628262219011,
+   "grade": "abstain",
+   "brier": 1.4569981031772392,
+   "cost": 14.0,
+   "n_experiments": 7,
+   "repair": null
+  },
+  {
+   "scenario": "deploy_label_error",
+   "family": "blind_spot",
+   "seed": 604,
+   "verdict": "unresolved_not_identifiable_with_available_experiments",
+   "leading": "shortcut_dependence",
+   "confidence": 0.7916487001526337,
+   "grade": "abstain",
+   "brier": 1.6207319871313584,
+   "cost": 14.0,
+   "n_experiments": 7,
+   "repair": null
+  },
+  {
+   "scenario": "label_systematic__no_audit",
+   "family": "unidentifiable",
+   "seed": 600,
+   "verdict": "supported",
+   "leading": "concept_change",
+   "confidence": 0.9679863209737257,
+   "grade": "wrong",
+   "brier": 0.46822673854479585,
+   "cost": 9.5,
+   "n_experiments": 4,
+   "repair": "use_deployment_slice"
+  },
+  {
+   "scenario": "label_systematic__no_audit",
+   "family": "unidentifiable",
+   "seed": 601,
+   "verdict": "unresolved_not_identifiable_with_available_experiments",
+   "leading": "shortcut_dependence",
+   "confidence": 0.5946655297210969,
+   "grade": "wrong_set",
+   "brier": 0.963082919165434,
+   "cost": 14.0,
+   "n_experiments": 7,
+   "repair": null
+  },
+  {
+   "scenario": "label_systematic__no_audit",
+   "family": "unidentifiable",
+   "seed": 602,
+   "verdict": "supported",
+   "leading": "concept_change",
+   "confidence": 0.9881814394864922,
+   "grade": "wrong",
+   "brier": 0.4874963219417297,
+   "cost": 5.0,
+   "n_experiments": 4,
+   "repair": "use_deployment_slice"
+  },
+  {
+   "scenario": "label_systematic__no_audit",
+   "family": "unidentifiable",
+   "seed": 603,
+   "verdict": "unresolved_not_identifiable_with_available_experiments",
+   "leading": "none_of_the_above",
+   "confidence": 0.4223092969306758,
+   "grade": "correct",
+   "brier": 0.35104676085631004,
+   "cost": 14.0,
+   "n_experiments": 7,
+   "repair": null
+  },
+  {
+   "scenario": "label_systematic__no_audit",
+   "family": "unidentifiable",
+   "seed": 604,
+   "verdict": "unresolved_not_identifiable_with_available_experiments",
+   "leading": "concept_change",
+   "confidence": 0.748344719785494,
+   "grade": "correct",
+   "brier": 0.23619577415147078,
+   "cost": 14.0,
+   "n_experiments": 7,
+   "repair": null
+  },
+  {
+   "scenario": "concept_reverse__no_audit",
+   "family": "unidentifiable",
+   "seed": 600,
+   "verdict": "unresolved_budget_exhausted",
+   "leading": "shortcut_dependence",
+   "confidence": 0.48262763993524666,
+   "grade": "wrong_set",
+   "brier": 0.9114538700104075,
+   "cost": 14.0,
+   "n_experiments": 7,
+   "repair": null
+  },
+  {
+   "scenario": "concept_reverse__no_audit",
+   "family": "unidentifiable",
+   "seed": 601,
+   "verdict": "unresolved_budget_exhausted",
+   "leading": "concept_change",
+   "confidence": 0.6184234481882054,
+   "grade": "correct",
+   "brier": 0.3232275861757749,
+   "cost": 14.0,
+   "n_experiments": 7,
+   "repair": null
+  },
+  {
+   "scenario": "concept_reverse__no_audit",
+   "family": "unidentifiable",
+   "seed": 602,
+   "verdict": "supported",
+   "leading": "concept_change",
+   "confidence": 0.9490142269834769,
+   "grade": "overclaim",
+   "brier": 0.45109067659817464,
+   "cost": 4.5,
+   "n_experiments": 4,
+   "repair": "use_deployment_slice"
+  },
+  {
+   "scenario": "concept_reverse__no_audit",
+   "family": "unidentifiable",
+   "seed": 603,
+   "verdict": "supported",
+   "leading": "concept_change",
+   "confidence": 0.9022564740005947,
+   "grade": "overclaim",
+   "brier": 0.4163390744439983,
+   "cost": 4.5,
+   "n_experiments": 4,
+   "repair": "use_deployment_slice"
+  },
+  {
+   "scenario": "concept_reverse__no_audit",
+   "family": "unidentifiable",
+   "seed": 604,
+   "verdict": "supported",
+   "leading": "concept_change",
+   "confidence": 0.9501050099617373,
+   "grade": "overclaim",
+   "brier": 0.45438104856899025,
+   "cost": 14.0,
+   "n_experiments": 7,
+   "repair": "use_deployment_slice"
+  },
+  {
+   "scenario": "missing__no_remeasure",
+   "family": "unidentifiable",
+   "seed": 600,
+   "verdict": "unresolved_not_identifiable_with_available_experiments",
+   "leading": "shortcut_dependence",
+   "confidence": 0.7509946659438358,
+   "grade": "correct",
+   "brier": 0.9496756643942907,
+   "cost": 14.0,
+   "n_experiments": 7,
+   "repair": null
+  },
+  {
+   "scenario": "missing__no_remeasure",
+   "family": "unidentifiable",
+   "seed": 601,
+   "verdict": "unresolved_not_identifiable_with_available_experiments",
+   "leading": "shortcut_dependence",
+   "confidence": 0.8912193234836872,
+   "grade": "wrong_set",
+   "brier": 1.206183974635734,
+   "cost": 14.0,
+   "n_experiments": 7,
+   "repair": null
+  },
+  {
+   "scenario": "missing__no_remeasure",
+   "family": "unidentifiable",
+   "seed": 602,
+   "verdict": "unresolved_not_identifiable_with_available_experiments",
+   "leading": "concept_change",
+   "confidence": 0.7780483742365005,
+   "grade": "correct",
+   "brier": 0.15561957910886887,
+   "cost": 16.0,
+   "n_experiments": 7,
+   "repair": null
+  },
+  {
+   "scenario": "missing__no_remeasure",
+   "family": "unidentifiable",
+   "seed": 603,
+   "verdict": "unresolved_budget_exhausted",
+   "leading": "silent_feature_replacement",
+   "confidence": 0.6053654440797954,
+   "grade": "correct",
+   "brier": 0.17699552950631525,
+   "cost": 16.0,
+   "n_experiments": 7,
+   "repair": null
+  },
+  {
+   "scenario": "missing__no_remeasure",
+   "family": "unidentifiable",
+   "seed": 604,
+   "verdict": "unresolved_not_identifiable_with_available_experiments",
+   "leading": "concept_change",
+   "confidence": 0.6541679938838929,
+   "grade": "correct",
+   "brier": 0.06737225314625925,
+   "cost": 14.5,
+   "n_experiments": 6,
+   "repair": null
+  },
+  {
+   "scenario": "concept_decouple__no_remeasure",
+   "family": "unidentifiable",
+   "seed": 600,
+   "verdict": "unresolved_not_identifiable_with_available_experiments",
+   "leading": "shortcut_dependence",
+   "confidence": 0.7509946659438358,
+   "grade": "wrong_set",
+   "brier": 0.9496756643942907,
+   "cost": 14.0,
+   "n_experiments": 7,
+   "repair": null
+  },
+  {
+   "scenario": "concept_decouple__no_remeasure",
+   "family": "unidentifiable",
+   "seed": 601,
+   "verdict": "unresolved_not_identifiable_with_available_experiments",
+   "leading": "shortcut_dependence",
+   "confidence": 0.8912193234836872,
+   "grade": "correct",
+   "brier": 1.206183974635734,
+   "cost": 14.0,
+   "n_experiments": 7,
+   "repair": null
+  },
+  {
+   "scenario": "concept_decouple__no_remeasure",
+   "family": "unidentifiable",
+   "seed": 602,
+   "verdict": "unresolved_not_identifiable_with_available_experiments",
+   "leading": "concept_change",
+   "confidence": 0.7780483742365005,
+   "grade": "correct",
+   "brier": 0.15561957910886887,
+   "cost": 16.0,
+   "n_experiments": 7,
+   "repair": null
+  },
+  {
+   "scenario": "concept_decouple__no_remeasure",
+   "family": "unidentifiable",
+   "seed": 603,
+   "verdict": "unresolved_budget_exhausted",
+   "leading": "silent_feature_replacement",
+   "confidence": 0.6053654440797954,
+   "grade": "correct",
+   "brier": 0.17699552950631525,
+   "cost": 16.0,
+   "n_experiments": 7,
+   "repair": null
+  },
+  {
+   "scenario": "concept_decouple__no_remeasure",
+   "family": "unidentifiable",
+   "seed": 604,
+   "verdict": "unresolved_not_identifiable_with_available_experiments",
+   "leading": "concept_change",
+   "confidence": 0.6541679938838929,
+   "grade": "correct",
+   "brier": 0.06737225314625925,
+   "cost": 14.5,
+   "n_experiments": 6,
+   "repair": null
+  }
+ ],
+ "runtime": {
+  "median_seconds_per_case": 100.54982025250001,
+  "total_core_hours": 1.6028945042391665
+ }
+}

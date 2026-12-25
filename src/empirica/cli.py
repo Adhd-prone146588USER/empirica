@@ -59,12 +59,12 @@ def _investigate(a: argparse.Namespace) -> None:
 
 
 def _collect(a: argparse.Namespace) -> None:
-    from empirica.benchmark.realdata import REAL_SCENARIOS, fetch
+    from empirica.benchmark.realdata import REAL_CASE, REAL_SCENARIOS, fetch
     from empirica.benchmark.study import BASE_SCENARIOS, StudyConfig, run_study
 
     if a.real:
         path = fetch(Path(a.cache))
-        config = StudyConfig(seeds=a.seeds, real_data=str(path))
+        config = StudyConfig(seeds=a.seeds, real_data=str(path), case=REAL_CASE)
         scenarios = tuple(s for s in REAL_SCENARIOS if not s.withheld)
     else:
         config, scenarios = StudyConfig(seeds=a.seeds, oracle_slice=a.oracle_slice), BASE_SCENARIOS

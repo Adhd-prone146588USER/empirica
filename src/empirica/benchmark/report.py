@@ -22,6 +22,7 @@ from empirica.benchmark.evaluate import (
     repair_table,
     score_policy,
     score_rule,
+    selective_forest,
     summary,
     with_budget,
 )
@@ -35,7 +36,7 @@ BASELINES: dict[str, Callable[[CaseData], tuple[Mechanism, float, float]]] = {
     "expert checklist (runs everything)": expert_rule,
     "random forest on twins (runs everything)": forest_on_twins,
 }
-BUDGETS = (4.0, 8.0, 12.0, 16.0, 20.0, 27.5)
+BUDGETS = (4.0, 8.0, 12.0, 16.0, 20.0, 28.0)
 
 
 def twin_fit(study: Study) -> dict[str, float]:
@@ -91,6 +92,8 @@ def build_report(path: Path) -> dict[str, Any]:
         "study": study.manifest, "evaluation_code_version": code_version(),
         "n_cases": len(study.cases), "missed": [list(m) for m in study.missed],
         "policies": {k: summary(v) for k, v in policies.items()}, "ablations": ablations,
+        "selective_forest": {str(t): summary(v) for t, v in selective_forest(
+            study, (0.4, 0.5, 0.6, 0.7, 0.8)).items()},
         "budget": budget, "per_scenario": per_scenario(engine),
         "repairs": {k: repair_table(study, v) for k, v in chosen.items()},
         "twin_fit": twin_fit(study),
@@ -131,6 +134,10 @@ def to_markdown(r: dict[str, Any], title: str) -> str:
         "Intervals resample seeds.", "",
         "## Diagnosis", "", HEAD]
     lines += [_row(k, v) for k, v in r["policies"].items()]
+    lines += ["", "## If the forest may decline (post hoc)", "",
+              "Same random forest, still running every experiment, but answering only above a "
+              "probability threshold. Added after the main results were seen.", "", HEAD]
+    lines += [_row(f"forest, answers above {t}", v) for t, v in r["selective_forest"].items()]
     lines += ["", "## Ablations", "", HEAD]
     lines += [_row(k, v) for k, v in r["ablations"].items()]
     lines += ["", "## Budget", "",
