@@ -6,7 +6,7 @@
 - Fixed a strict NumPy typing error exposed by the current mypy release.
 - Corrected the PostgreSQL service health-check configuration in GitHub Actions.
 - Release-candidate CI is being rerun on Python 3.11 and 3.13, the web application, security audit,
-  and the full container/browser journey. See [release verification](docs/VERIFICATION.md).
+  and the full container/browser journey. The workflow uses Node 24-compatible GitHub Actions and validates the production Compose overlay. See [release verification](docs/VERIFICATION.md).
 
 ## 1.0.0-rc.1 (release candidate, not yet used in production)
 
