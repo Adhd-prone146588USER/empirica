@@ -216,10 +216,14 @@ def discover_excess(
         return []
     raw: list[tuple[Slice, float, float, float, int, float, float]] = []
     for where, search_lift in candidates:
-        mask_search = where.mask(x_search)
         mask_confirm = where.mask(x_confirm)
-        coverage = _reference_coverage(x_reference, x_confirm[mask_confirm], config.min_reference_coverage)
-        if mask_confirm.sum() < 2 or (~mask_confirm).sum() < 2 or coverage < config.min_reference_coverage:
+        if mask_confirm.sum() < 2 or (~mask_confirm).sum() < 2:
+            raw.append((where, search_lift, 0.0, -1.0, int(mask_confirm.sum()), 0.0, 1.0))
+            continue
+        coverage = _reference_coverage(
+            x_reference, x_confirm[mask_confirm], config.min_reference_coverage
+        )
+        if coverage < config.min_reference_coverage:
             raw.append((where, search_lift, 0.0, -1.0, int(mask_confirm.sum()), coverage, 1.0))
             continue
         inside, outside = residual_confirm[mask_confirm], residual_confirm[~mask_confirm]
@@ -227,7 +231,8 @@ def discover_excess(
         se = np.sqrt(inside.var() / len(inside) + outside.var() / len(outside))
         lift = float(inside.mean() - outside.mean())
         lower = float(lift - 1.96 * se)
-        raw.append((where, search_lift, lift, lower, len(inside), coverage, float(test.pvalue)))
+        p_value = float(test.pvalue) if np.isfinite(test.pvalue) else 1.0
+        raw.append((where, search_lift, lift, lower, len(inside), coverage, p_value))
 
     adjusted = _holm(np.asarray([item[-1] for item in raw], dtype=float))
     return [
