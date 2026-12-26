@@ -61,3 +61,55 @@ def test_reference_cohort_errors_come_from_the_same_frozen_predictor():
     expected = errors(model, x_reference, y_reference)
     np.testing.assert_array_equal(observed, expected)
     assert len(x_reference) == 275
+
+
+
+def test_no_fault_summary_reports_false_alarms_not_iou():
+    rows = [
+        {"method": study.METHODS[0], "found": True},
+        {"method": study.METHODS[0], "found": False},
+        {"method": study.METHODS[1], "found": False},
+    ]
+    summary = study._no_fault_alarm_summary(study.pd.DataFrame(rows))
+    assert summary[study.METHODS[0]] == {
+        "runs": 2, "false_alarms": 1, "false_alarm_rate": 0.5
+    }
+    assert summary[study.METHODS[1]] == {
+        "runs": 1, "false_alarms": 0, "false_alarm_rate": 0.0
+    }
+    assert summary[study.METHODS[2]] == {
+        "runs": 0, "false_alarms": 0, "false_alarm_rate": 0.0
+    }
+
+
+def test_historically_hard_control_has_same_conditional_risk_in_all_partitions():
+    rng = np.random.default_rng(840)
+    x_reference, e_reference = study._hard_subgroup_cohort(rng, 30000, "reference")
+    x_search, e_search = study._hard_subgroup_cohort(rng, 30000, "search")
+    x_confirm, e_confirm = study._hard_subgroup_cohort(rng, 30000, "confirm")
+
+    for threshold in (False, True):
+        rates = [
+            errors[x[:, 0] > 1.0].mean() if threshold
+            else errors[x[:, 0] <= 1.0].mean()
+            for x, errors in (
+                (x_reference, e_reference), (x_search, e_search), (x_confirm, e_confirm)
+            )
+        ]
+        assert max(rates) - min(rates) < 0.03
+
+
+def test_covariate_shift_control_changes_x_distribution_not_conditional_risk():
+    rng = np.random.default_rng(841)
+    x_reference, e_reference = study._shifted_risk_cohort(rng, 30000, "reference")
+    x_deploy, e_deploy = study._shifted_risk_cohort(rng, 30000, "confirm")
+
+    assert x_deploy[:, 0].mean() - x_reference[:, 0].mean() > 0.5
+    for threshold in (False, True):
+        ref = e_reference[x_reference[:, 0] > 1.0].mean() if threshold else (
+            e_reference[x_reference[:, 0] <= 1.0].mean()
+        )
+        deploy = e_deploy[x_deploy[:, 0] > 1.0].mean() if threshold else (
+            e_deploy[x_deploy[:, 0] <= 1.0].mean()
+        )
+        assert abs(ref - deploy) < 0.03
