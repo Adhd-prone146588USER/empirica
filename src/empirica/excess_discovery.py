@@ -124,12 +124,12 @@ def _candidate_slices(
     numeric = masks.astype(float)
     counts = numeric.T @ numeric
     total_n = len(residual)
-    feature = np.asarray([condition.feature for condition in conditions])
+    condition_features = np.asarray([condition.feature for condition in conditions])
 
     ranked: list[tuple[float, Slice, float, np.ndarray]] = []
     for i in range(len(conditions)):
         for j in range(i, len(conditions)):
-            if i != j and feature[i] == feature[j]:
+            if i != j and condition_features[i] == condition_features[j]:
                 continue
             count = counts[i, j] if i != j else counts[i, i]
             support = count / total_n
