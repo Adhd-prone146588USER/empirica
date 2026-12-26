@@ -196,26 +196,46 @@ def _case(args: tuple[Scenario, int]) -> list[dict[str, Any]]:
         return rows
 
 
-def run_discovery_study(seeds: tuple[int, ...], workers: int = 2) -> dict[str, Any]:
-    # Deployment-label faults are excluded: final labels are clean, so lifts are not comparable.
-    faulty = [s for s in SCENARIOS
-              if not s.withheld and s.name not in ("none", "deploy_label_error")]
-    jobs = [(s, k) for s in faulty for k in seeds]
+def run_discovery_study(
+    seeds: tuple[int, ...],
+    workers: int = 2,
+    no_fault_seeds: tuple[int, ...] = tuple(range(1500, 1520)),
+) -> dict[str, Any]:
+    """Compare methods on fault cases and a separately seeded no-fault generator track.
+
+    No-fault cases contribute only detection/false-alarm rates. Their generated slice is not
+    a planted failure, so overlap, precision and recall are deliberately not scored.
+    """
+    faulty = [
+        scenario for scenario in SCENARIOS
+        if not scenario.withheld and scenario.name not in ("none", "deploy_label_error")
+    ]
+    jobs = [(scenario, seed) for scenario in faulty for seed in seeds]
+    no_fault_scenario = next(scenario for scenario in SCENARIOS if scenario.name == "none")
+    no_fault_jobs = [(no_fault_scenario, seed) for seed in no_fault_seeds]
     with ProcessPoolExecutor(workers) as pool:
-        frame = pd.DataFrame([r for rows in pool.map(_case, jobs, chunksize=2) for r in rows])
-    out = {}
+        frame = pd.DataFrame([
+            row for rows in pool.map(_case, jobs, chunksize=2) for row in rows
+        ])
+        no_fault_frame = pd.DataFrame([
+            row for rows in pool.map(_case, no_fault_jobs, chunksize=2) for row in rows
+        ]) if no_fault_jobs else pd.DataFrame(columns=["method", "found"])
+
+    out: dict[str, Any] = {}
     for method in METHODS:
-        g = frame[frame.method == method]
-        iou = g["iou"] if "iou" in g else pd.Series(np.zeros(len(g)))
-        precision = g["precision"] if "precision" in g else pd.Series(dtype=float)
-        recall = g["recall"] if "recall" in g else pd.Series(dtype=float)
-        lift_gap = g["lift_gap"] if "lift_gap" in g else pd.Series(dtype=float)
+        group = frame[frame.method == method]
+        iou = group["iou"] if "iou" in group else pd.Series(np.zeros(len(group)))
+        precision = group["precision"] if "precision" in group else pd.Series(dtype=float)
+        recall = group["recall"] if "recall" in group else pd.Series(dtype=float)
+        lift_gap = group["lift_gap"] if "lift_gap" in group else pd.Series(dtype=float)
         out[method] = {
-            "n": len(g),
-            "found": float(g.found.mean()),
+            "n": len(group),
+            "found": float(group.found.mean()),
             "recovered_iou_over_half": float((iou.fillna(0) > 0.5).mean()),
             "mean_iou": float(iou.fillna(0).mean()),
-            "precision_when_found": float(precision.mean()) if precision.notna().any() else None,
+            "precision_when_found": (
+                float(precision.mean()) if precision.notna().any() else None
+            ),
             "recall_when_found": float(recall.mean()) if recall.notna().any() else None,
             "confirm_lift_gap_when_comparable": (
                 float(lift_gap.mean()) if lift_gap.notna().any() else None
@@ -226,36 +246,135 @@ def run_discovery_study(seeds: tuple[int, ...], workers: int = 2) -> dict[str, A
         "code_version": code_version(),
         "seeds": list(seeds),
         "methods": out,
+        "no_fault_seeds": list(no_fault_seeds),
+        "no_fault_generated": _no_fault_alarm_summary(no_fault_frame),
         "null_runs": 60,
         "null": _null_alarms(),
+        "historically_hard_null_runs": 60,
+        "historically_hard_null": _historically_hard_null_alarms(),
+        "covariate_shift_null_runs": 60,
+        "covariate_shift_null": _covariate_shift_null_alarms(),
         "cases": json.loads(frame.to_json(orient="records")),
     }
 
 
-def _null_alarms(runs: int = 60) -> dict[str, float]:
-    """Share of datasets with *homogeneous* error in which each method reports a slice."""
-    rng = np.random.default_rng(0)
-    alarms = dict.fromkeys(METHODS, 0)
+def _no_fault_alarm_summary(frame: pd.DataFrame) -> dict[str, dict[str, float | int]]:
+    """Summarise generated no-fault cases without treating their arbitrary slice as truth."""
+    result: dict[str, dict[str, float | int]] = {}
+    for method in METHODS:
+        group = frame[frame.method == method]
+        n = len(group)
+        alarms = int(group.found.sum()) if n else 0
+        result[method] = {
+            "runs": n,
+            "false_alarms": alarms,
+            "false_alarm_rate": alarms / n if n else 0.0,
+        }
+    return result
+
+
+def _dataset_alarms(
+    x_reference: FloatArray,
+    error_reference: FloatArray,
+    x_search: FloatArray,
+    error_search: FloatArray,
+    x_confirm: FloatArray,
+    error_confirm: FloatArray,
+) -> dict[str, bool]:
+    """Run every discovery method once on a reference/search/confirmation dataset."""
+    alarms = {
+        METHODS[0]: any(
+            finding.confirmed for finding in discover(
+                x_search, error_search, x_confirm, error_confirm
+            )
+        ),
+        METHODS[1]: any(
+            finding.confirmed for finding in discover_matched_reference(
+                x_reference, error_reference, x_search, error_search, x_confirm, error_confirm
+            )
+        ),
+        METHODS[2]: any(
+            finding.confirmed for finding in discover_excess(
+                x_reference, error_reference, x_search, error_search, x_confirm, error_confirm
+            )
+        ),
+        METHODS[3]: any(
+            finding.confirmed for finding in discover_coarsened_reference(
+                x_reference, error_reference, x_search, error_search, x_confirm, error_confirm
+            )
+        ),
+    }
+    heuristic = _heuristic_baselines(x_search, error_search, x_confirm, error_confirm)
+    alarms.update({name: finding is not None for name, finding in heuristic.items()})
+    return alarms
+
+
+def _alarm_rates(
+    runs: int,
+    seed: int,
+    cohort_factory: Any,
+) -> dict[str, float]:
+    """Evaluate a deterministic collection of no-new-failure control datasets."""
+    if runs < 1:
+        raise ValueError("control run count must be positive")
+    rng = np.random.default_rng(seed)
+    counts = dict.fromkeys(METHODS, 0)
     for _ in range(runs):
-        x, e = rng.normal(size=(2000, 6)), (rng.random(2000) < 0.25).astype(float)
-        x_reference, e_reference = x[:800], e[:800]
-        x_search, e_search = x[800:1400], e[800:1400]
-        x_confirm, e_confirm = x[1400:], e[1400:]
-        alarms[METHODS[0]] += any(f.confirmed for f in
-                                  discover(x_search, e_search, x_confirm, e_confirm))
-        matched = discover_matched_reference(
-            x_reference, e_reference, x_search, e_search, x_confirm, e_confirm
+        x_reference, error_reference = cohort_factory(rng, 800, "reference")
+        x_search, error_search = cohort_factory(rng, 600, "search")
+        x_confirm, error_confirm = cohort_factory(rng, 600, "confirm")
+        alarms = _dataset_alarms(
+            x_reference, error_reference, x_search, error_search, x_confirm, error_confirm
         )
-        alarms[METHODS[1]] += any(f.confirmed for f in matched)
-        excess = discover_excess(
-            x_reference, e_reference, x_search, e_search, x_confirm, e_confirm
+        for method, alarmed in alarms.items():
+            counts[method] += int(alarmed)
+    return {method: float(counts[method] / runs) for method in METHODS}
+
+
+def _hard_subgroup_cohort(
+    rng: np.random.Generator, n: int, _partition: str
+) -> tuple[FloatArray, FloatArray]:
+    """Same population with a historically difficult subgroup and no deployment fault."""
+    x = rng.normal(size=(n, 6))
+    probability = np.where(x[:, 0] > 1.0, 0.56, 0.08)
+    error = (rng.random(n) < probability).astype(float)
+    return x, error
+
+
+def _shifted_risk_cohort(
+    rng: np.random.Generator, n: int, partition: str
+) -> tuple[FloatArray, FloatArray]:
+    """Covariate shift with an unchanged conditional error function."""
+    shift = 0.0 if partition == "reference" else 0.6
+    x = rng.normal(size=(n, 6))
+    x[:, 0] += shift
+    probability = np.where(x[:, 0] > 1.0, 0.56, 0.08)
+    error = (rng.random(n) < probability).astype(float)
+    return x, error
+
+
+def _null_alarms(runs: int = 60) -> dict[str, float]:
+    """False alarms under homogeneous error, with no subgroup-specific risk."""
+    rng = np.random.default_rng(0)
+    counts = dict.fromkeys(METHODS, 0)
+    for _ in range(runs):
+        x, error = rng.normal(size=(2000, 6)), (
+            rng.random(2000) < 0.25
+        ).astype(float)
+        alarms = _dataset_alarms(
+            x[:800], error[:800], x[800:1400], error[800:1400],
+            x[1400:], error[1400:],
         )
-        alarms[METHODS[2]] += any(f.confirmed for f in excess)
-        coarsened = discover_coarsened_reference(
-            x_reference, e_reference, x_search, e_search, x_confirm, e_confirm
-        )
-        alarms[METHODS[3]] += any(f.confirmed for f in coarsened)
-        heuristic = _heuristic_baselines(x_search, e_search, x_confirm, e_confirm)
-        for name, finding in heuristic.items():
-            alarms[name] += finding is not None
-    return {m: k / runs for m, k in alarms.items()}
+        for method, alarmed in alarms.items():
+            counts[method] += int(alarmed)
+    return {method: float(counts[method] / runs) for method in METHODS}
+
+
+def _historically_hard_null_alarms(runs: int = 60) -> dict[str, float]:
+    """False alarms when a subgroup is historically hard but unchanged at deployment."""
+    return _alarm_rates(runs, 8100, _hard_subgroup_cohort)
+
+
+def _covariate_shift_null_alarms(runs: int = 60) -> dict[str, float]:
+    """False alarms under covariate shift with no change in P(error | X)."""
+    return _alarm_rates(runs, 8200, _shifted_risk_cohort)
