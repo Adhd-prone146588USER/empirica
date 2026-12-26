@@ -1,5 +1,9 @@
 name: ci
-on: [push, pull_request]
+on:
+  push:
+    branches: [main, "research/baseline-conditioned-slices"]
+  pull_request:
+    branches: [main]
 permissions:
   contents: read
 concurrency:
@@ -74,6 +78,17 @@ jobs:
               raise SystemExit(f"OpenAPI contract differs: {difference}")
           print("OpenAPI contract matches (JSON numeric representation normalized).")
           PY
+      - name: Run bounded discovery development study
+        if: matrix.python == '3.11'
+        run: empirica discovery --seeds 1400-1404 --no-fault-seeds 1500-1519 --output artifacts/discovery-study.json --workers 2
+      - name: Upload discovery development study
+        if: matrix.python == '3.11'
+        uses: actions/upload-artifact@v4
+        with:
+          name: discovery-study-abc-development-seeds-1400-1404-nofault-1500-1519
+          path: artifacts/discovery-study.json
+          if-no-files-found: error
+          retention-days: 30
 
   web:
     runs-on: ubuntu-latest
