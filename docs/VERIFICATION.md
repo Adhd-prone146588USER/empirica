@@ -1,4 +1,4 @@
-# Release verification, 1.0.0-rc.1
+# Release verification, 1.0.0-rc.2
 
 Run on 26 December 2026 on a two-core Linux machine, from a fresh clone and a new virtual environment.
 
