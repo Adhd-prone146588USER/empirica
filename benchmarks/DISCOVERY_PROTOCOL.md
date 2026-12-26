@@ -55,6 +55,7 @@ Scenarios marked as withheld, `none`, and `deploy_label_error` are excluded from
 - These are generated benchmark populations, not independent real-world replications.
 - The study does not compare against Estimators A or C.
 - Nearest-neighbour coverage is a heuristic, not a formal support/overlap guarantee.
+- The confirmation t-test conditions on the fitted historical-risk model; uncertainty from estimating that model is not propagated into the p-value or lower confidence bound. The null diagnostic is only a coarse smoke test and does not resolve this limitation.
 - OOF reference errors remain available as a utility, but this study's primary path uses the held-out historical cohort scored by the frozen predictor.
 - A result on these development seeds cannot be re-labelled confirmatory after the fact. A separate protocol, new seeds, and preferably an independently authored benchmark are required.
 
