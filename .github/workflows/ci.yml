@@ -80,12 +80,12 @@ jobs:
           PY
       - name: Run bounded discovery development study
         if: matrix.python == '3.11'
-        run: empirica discovery --seeds 1300-1302 --output artifacts/discovery-study.json --workers 2
+        run: empirica discovery --seeds 1400-1404 --no-fault-seeds 1500-1519 --output artifacts/discovery-study.json --workers 2
       - name: Upload discovery development study
         if: matrix.python == '3.11'
         uses: actions/upload-artifact@v4
         with:
-          name: discovery-study-abc-development-seeds-1300-1302
+          name: discovery-study-abc-development-seeds-1400-1404-nofault-1500-1519
           path: artifacts/discovery-study.json
           if-no-files-found: error
           retention-days: 30
