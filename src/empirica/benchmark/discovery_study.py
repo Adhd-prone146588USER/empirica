@@ -139,7 +139,11 @@ def _null_alarms(runs: int = 60) -> dict[str, float]:
         x, e = rng.normal(size=(2000, 6)), (rng.random(2000) < 0.25).astype(float)
         alarms[METHODS[0]] += any(f.confirmed for f in
                                   discover(x[:1000], e[:1000], x[1000:], e[1000:]))
-        alarms[METHODS[1]] += v01_scanner(x, e) is not None
-        alarms[METHODS[2]] += error_tree(x, e) is not None
-        alarms[METHODS[3]] += sliceline_score(x, e) is not None
+        excess = discover_excess(
+            x[:1000], e[:1000], x[1000:1500], e[1000:1500], x[1500:], e[1500:]
+        )
+        alarms[METHODS[1]] += any(f.confirmed for f in excess)
+        alarms[METHODS[2]] += v01_scanner(x, e) is not None
+        alarms[METHODS[3]] += error_tree(x, e) is not None
+        alarms[METHODS[4]] += sliceline_score(x, e) is not None
     return {m: k / runs for m, k in alarms.items()}
