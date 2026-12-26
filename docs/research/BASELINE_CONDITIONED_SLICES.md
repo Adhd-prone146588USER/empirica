@@ -135,3 +135,19 @@ Even a successful slice-recovery result would establish only improved localizati
 excess-error region under the tested data-generating conditions. It would not establish reliable
 mechanism diagnosis, causal identification, natural-failure performance, or production readiness.
 Those require separate evidence and independently documented real failures.
+
+
+## 10. Prototype implementation status (2026-12-26)
+
+A first isolated prototype now exists in `src/empirica/excess_discovery.py`. It:
+
+- accepts out-of-fold reference errors (or errors from a genuinely held-out historical cohort);
+- fits the reference-risk regressor on reference rows only;
+- searches one- and two-condition regions on a deployment search split;
+- confirms selected candidates on a disjoint deployment confirmation split;
+- applies Holm adjustment to the confirmation family; and
+- abstains when the candidate lacks nearest-neighbour support in the reference cohort.
+
+A helper produces deterministic stratified out-of-fold errors for the same learner recipe. This estimates the training procedure's reference risk, not the in-sample error of the final fitted model. The benchmark comparison in `src/empirica/benchmark/discovery_study.py` includes the prototype as a separate method, with a no-fault alarm calculation.
+
+**This is an implementation milestone, not a validated result.** The unit tests and CI must pass, then the discovery study must be run on development seeds. No test-set claim is made here. The exact frozen-model estimand is preferable when a genuinely held-out historical cohort is available.
