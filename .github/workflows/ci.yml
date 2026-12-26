@@ -1,7 +1,7 @@
 name: ci
 on:
   push:
-    branches: [main]
+    branches: [main, "research/baseline-conditioned-slices"]
   pull_request:
     branches: [main]
 permissions:
