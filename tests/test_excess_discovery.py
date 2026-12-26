@@ -46,6 +46,25 @@ def test_new_excess_error_in_supported_region_is_detected():
     assert any(f.confirmed and f.confirm_excess > 0 for f in findings)
 
 
+def test_uniform_deployment_excess_is_tested_against_reference_not_complement():
+    x_ref, e_ref = _data(14)
+    x_search, e_search = _data(15)
+    x_confirm, e_confirm = _data(16)
+    rng_search = np.random.default_rng(115)
+    rng_confirm = np.random.default_rng(116)
+    e_search = np.maximum(
+        e_search, (rng_search.random(len(e_search)) < 0.35).astype(float)
+    )
+    e_confirm = np.maximum(
+        e_confirm, (rng_confirm.random(len(e_confirm)) < 0.35).astype(float)
+    )
+    findings = discover_excess(
+        x_ref, e_ref, x_search, e_search, x_confirm, e_confirm,
+        ExcessConfig(n_thresholds=7, min_support=0.05, max_support=0.4),
+    )
+    assert any(f.confirmed and f.confirm_excess > 0 for f in findings)
+
+
 def test_rejects_invalid_error_values():
     x_ref, e_ref = _data(7, 100)
     x_search, e_search = _data(8, 100)
