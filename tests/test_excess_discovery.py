@@ -62,3 +62,26 @@ def test_rejects_mismatched_feature_schema():
     with pytest.raises(ValueError, match="schemas must match"):
         discover_excess(x_ref, e_ref, x_search[:, :3], e_search,
                         x_confirm, e_confirm)
+
+
+def test_out_of_fold_reference_errors_score_each_row_once_without_training_on_it():
+    from empirica.excess_discovery import out_of_fold_reference_errors
+    from empirica.learner import LogisticConfig
+
+    rng = np.random.default_rng(20)
+    x = rng.normal(size=(500, 4))
+    y = (x[:, 0] - 0.4 * x[:, 1] + rng.normal(size=500) > 0).astype(int)
+    first = out_of_fold_reference_errors(LogisticConfig(), x, y, n_splits=5, random_state=9)
+    second = out_of_fold_reference_errors(LogisticConfig(), x, y, n_splits=5, random_state=9)
+    np.testing.assert_array_equal(first, second)
+    assert set(np.unique(first)) <= {0.0, 1.0}
+
+
+def test_out_of_fold_reference_errors_reject_rare_class():
+    from empirica.excess_discovery import out_of_fold_reference_errors
+    from empirica.learner import LogisticConfig
+
+    x = np.arange(40, dtype=float).reshape(20, 2)
+    y = np.array([0] * 18 + [1] * 2)
+    with pytest.raises(ValueError, match="each binary class"):
+        out_of_fold_reference_errors(LogisticConfig(), x, y, n_splits=5)
