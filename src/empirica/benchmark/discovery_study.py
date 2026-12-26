@@ -22,7 +22,10 @@ from empirica.legacy_discovery import discover_error_slices
 from empirica.types import Condition, FloatArray, Slice
 
 Found = tuple[Slice, float] | None
-METHODS = ("v0.2 split search", "reference-conditioned", "v0.1 scanner", "error tree", "SliceLine score")
+METHODS = (
+    "v0.2 split search", "reference-conditioned", "v0.1 scanner",
+    "error tree", "SliceLine score",
+)
 
 
 def v01_scanner(x: FloatArray, err: FloatArray) -> Found:
