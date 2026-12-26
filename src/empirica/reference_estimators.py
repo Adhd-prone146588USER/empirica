@@ -234,7 +234,9 @@ def discover_matched_reference(
     until candidates selected on deployment-search rows have been frozen.
     """
     config = config or MatchedConfig()
-    _validate(x_reference, error_reference, x_search, error_search, x_confirm, error_confirm, config)
+    _validate(
+        x_reference, error_reference, x_search, error_search, x_confirm, error_confirm, config
+    )
     if (
         not np.isfinite(config.max_density_weight)
         or config.max_density_weight <= 1
