@@ -121,6 +121,18 @@ def _heuristic_baselines(
     }
 
 
+def _fit_reference_cohort(
+    x_train: FloatArray, y_train: IntArray, seed: int
+) -> tuple[Any, FloatArray, IntArray, FloatArray]:
+    """Fit one frozen predictor and score a disjoint historical holdout with that predictor."""
+    x_fit, x_reference, y_fit, y_reference = train_test_split(
+        x_train, y_train, test_size=0.25, random_state=seed, stratify=y_train
+    )
+    model = fit(LearnerConfig(), x_fit, y_fit)
+    reference_errors = errors(model, x_reference, y_reference)
+    return model, x_reference, y_reference, reference_errors
+
+
 def _case(args: tuple[Scenario, int]) -> list[dict[str, Any]]:
     scenario, seed = args
     with threadpool_limits(1):
@@ -128,11 +140,9 @@ def _case(args: tuple[Scenario, int]) -> list[dict[str, Any]]:
         d = env.data
         # Freeze one predictor on the fit cohort. Score a disjoint historical reference cohort
         # and both deployment partitions with that exact same predictor.
-        x_fit, x_reference, y_fit, y_reference = train_test_split(
-            d.x_train, d.y_train, test_size=0.25, random_state=seed, stratify=d.y_train
+        model, x_reference, y_reference, reference_errors = _fit_reference_cohort(
+            d.x_train, d.y_train, seed
         )
-        model = fit(LearnerConfig(), x_fit, y_fit)
-        reference_errors = errors(model, x_reference, y_reference)
         e1 = errors(model, *env.search)
         e2 = errors(model, d.x_deploy, d.y_deploy)
         first = next((f for f in discover(env.search[0], e1, d.x_deploy, e2) if f.confirmed), None)
