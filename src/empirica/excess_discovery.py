@@ -82,7 +82,7 @@ def _candidate_slices(
     x: FloatArray, residual: FloatArray, config: ExcessConfig
 ) -> list[tuple[Slice, float]]:
     """Search one- and two-condition slices using excess-error t statistics."""
-    n_rows, n_features = x.shape
+    n_features = x.shape[1]
     feature_ids = list(range(n_features))
     if n_features > config.max_features:
         # Screen features using their strongest single-condition excess score.
@@ -121,9 +121,6 @@ def _candidate_slices(
     masks = np.column_stack([condition.mask(x) for condition in conditions])
     numeric = masks.astype(float)
     counts = numeric.T @ numeric
-    sums = numeric.T @ residual
-    total_sum = float(residual.sum())
-    total_sq = float(residual @ residual)
     total_n = len(residual)
     feature = np.asarray([condition.feature for condition in conditions])
 
@@ -201,6 +198,10 @@ def discover_excess(
         raise ValueError("reference, search and confirmation schemas must match")
     if not 0 < config.alpha < 1 or not 0 < config.min_reference_coverage <= 1:
         raise ValueError("alpha and minimum reference coverage must be in (0, 1]")
+    if not 0 < config.min_support < config.max_support < 1:
+        raise ValueError("support bounds must satisfy 0 < min < max < 1")
+    if config.max_candidates < 1 or config.n_thresholds < 2 or config.max_features < 1:
+        raise ValueError("candidate, threshold and feature limits must be positive")
 
     reference_model = HistGradientBoostingRegressor(
         max_iter=100, max_leaf_nodes=15, min_samples_leaf=20,
