@@ -47,21 +47,17 @@ def test_heuristic_candidate_requires_independent_confirmation():
     assert null is None
 
 
-def test_discovery_comparison_uses_a_frozen_model_for_reference_and_deployment():
-    # This tests the baseline-estimation primitive: historical errors are scored by the same
-    # fitted learner object later used for deployment scoring, not by fold-specific models.
-    from empirica.learner import LearnerConfig, errors, fit
+def test_reference_cohort_errors_come_from_the_same_frozen_predictor():
+    from empirica.learner import errors
 
     rng = np.random.default_rng(82)
-    x_fit = rng.normal(size=(800, 4))
-    y_fit = (x_fit[:, 0] - 0.3 * x_fit[:, 1] + rng.normal(size=800) > 0).astype(int)
-    x_reference = rng.normal(size=(300, 4))
-    y_reference = (x_reference[:, 0] - 0.3 * x_reference[:, 1]
-                    + rng.normal(size=300) > 0).astype(int)
-    model = fit(LearnerConfig(), x_fit, y_fit)
+    x_train = rng.normal(size=(1100, 4))
+    y_train = (x_train[:, 0] - 0.3 * x_train[:, 1]
+               + rng.normal(size=1100) > 0).astype(int)
+    model, x_reference, y_reference, observed = study._fit_reference_cohort(
+        x_train, y_train, seed=82
+    )
 
-    reference_errors = errors(model, x_reference, y_reference)
-    deploy_errors = errors(model, x_reference, y_reference)
-
-    np.testing.assert_array_equal(reference_errors, deploy_errors)
-    assert set(np.unique(reference_errors)) <= {0.0, 1.0}
+    expected = errors(model, x_reference, y_reference)
+    np.testing.assert_array_equal(observed, expected)
+    assert len(x_reference) == 275
