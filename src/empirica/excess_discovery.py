@@ -212,7 +212,7 @@ def discover_excess(
     # Fit the historical risk model on one partition and reserve the other for an
     # independent residual baseline used only at confirmation time.
     reference_rows = np.random.default_rng(config.random_state).permutation(len(x_reference))
-    fit_count = int(round(2 * len(reference_rows) / 3))
+    fit_count = round(2 * len(reference_rows) / 3)
     fit_rows, validation_rows = reference_rows[:fit_count], reference_rows[fit_count:]
     if len(fit_rows) < 20 or len(validation_rows) < 10:
         raise ValueError("reference cohort is too small for fit and residual-validation splits")
