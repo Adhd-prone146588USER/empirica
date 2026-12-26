@@ -4,7 +4,7 @@
 
 This is an **exploratory development study**, not a confirmatory evaluation and not an independent replication. The seed range below is reserved for the bounded CI run, but the method and benchmark implementation have already been inspected and modified during development. Results must not be used to claim superiority, deployment readiness, or a controlled false-positive rate.
 
-The study compares one reference-conditioned estimator (Estimator B) with four benchmark baselines. Estimators A and C from the proposal are not implemented and are not part of this comparison.
+The study compares all three proposed reference-conditioned estimators (A, B and C) with EMPIRICA v0.2 split search and three benchmark baselines. The A/B/C methods are alternatives, not components of one ensemble.
 
 ## Frozen evaluation partitions
 
@@ -22,12 +22,14 @@ The 25% historical reference partition is not used to fit the predictor. The his
 ## Compared methods
 
 - **v0.2 split search:** native split-search method, with independent confirmation and Holm-adjusted Fisher exact tests.
-- **reference-conditioned:** Estimator B, with search/confirmation separation, a one-sided test of positive within-slice excess residual, Holm-adjusted p-values and a Bonferroni simultaneous lower bound. Reference support is gated by a nearest-neighbour coverage heuristic.
+- **A — matched reference:** fit a logistic domain classifier to reference-versus-deployment features only, convert its probabilities to density-ratio weights, and compare search/confirmation error rates against weighted historical rates within each candidate slice. The weight cap and minimum effective reference sample size are fixed in the configuration. Reference error labels are split into independent candidate-selection and confirmation halves.
+- **B — conditional reference risk:** fit a histogram gradient-boosting model to historical reference errors, predict reference risk for deployment rows, and search/confirm positive within-slice residuals. It uses Holm-adjusted p-values and a Bonferroni simultaneous lower bound; nearest-neighbour coverage is a heuristic. This version does not propagate risk-model fitting uncertainty.
+- **C — coarsened reference:** create reference-only quantile bins and enumerate one- and two-feature cells. Candidate selection compares search errors to one historical half's cell rate; confirmation compares deployment confirmation errors with the independent second historical half. Cells below the minimum historical count or outside the observed reference feature range are rejected.
 - **v0.1 scanner:** benchmark reimplementation using the legacy scanner and its BH-adjusted search ranking; the top selected candidate is independently confirmed.
 - **error tree:** depth-2 decision-tree candidate selection on search rows; the selected candidate is independently confirmed.
 - **SliceLine score:** candidate-grid scoring on search rows; the selected candidate is independently confirmed.
 
-The three heuristic baselines are reimplementations in this repository, not exact reproductions of the original external systems. Their confirmation tests are a common one-candidate Fisher exact test against the confirmation-set complement. Estimator B tests a different estimand (excess over estimated historical risk); its lift is therefore not subtracted from a final slice-vs-complement lift.
+The three heuristic baselines are reimplementations in this repository, not exact reproductions of the original external systems. Their confirmation tests are a common one-candidate Fisher exact test against the confirmation-set complement. A, B and C estimate excess over a historical baseline, whereas those heuristic baselines estimate slice-versus-complement lift; these quantities are not subtracted from one another.
 
 ## Metrics
 
@@ -41,10 +43,10 @@ The null diagnostic runs 60 independent homogeneous-error datasets, each with se
 
 ## Bounded development run
 
-The CI run uses seeds **1200–1202** across all eligible generated fault scenarios, with two workers, plus the fixed 60-run homogeneous null diagnostic:
+The three-estimator development run uses seeds **1300–1302** across all eligible generated fault scenarios, with two workers, plus the fixed 60-run homogeneous null diagnostic:
 
 ```bash
-empirica discovery --seeds 1200-1202 --output artifacts/discovery-study.json --workers 2
+empirica discovery --seeds 1300-1302 --output artifacts/discovery-study.json --workers 2
 ```
 
 Scenarios marked as withheld, `none`, and `deploy_label_error` are excluded from the recovery average. `deploy_label_error` is excluded because the final evaluator labels are clean, making the method's observed deployment label errors incomparable to final-test error.
@@ -98,10 +100,12 @@ Its recorded SHA-256 digest is
 
 - Three seeds are far too few for stable scenario-level estimates or tight uncertainty intervals.
 - These are generated benchmark populations, not independent real-world replications.
-- The study does not compare against Estimators A or C.
-- Nearest-neighbour coverage is a heuristic, not a formal support/overlap guarantee.
-- The confirmation t-test conditions on the fitted historical-risk model; uncertainty from estimating that model is not propagated into the p-value or lower confidence bound. The null diagnostic is only a coarse smoke test and does not resolve this limitation.
-- OOF reference errors remain available as a utility, but this study's primary path uses the held-out historical cohort scored by the frozen predictor.
-- A result on these development seeds cannot be re-labelled confirmatory after the fact. A separate protocol, new seeds, and preferably an independently authored benchmark are required.
+- A's domain-classifier weights can be misspecified under nonlinear or complex covariate shift; the cap trades variance for bias, and uncertainty in the fitted propensity model is not propagated.
+- B's confirmation test conditions on the fitted historical-risk model; uncertainty from estimating that model is not propagated into the p-value or lower confidence bound.
+- C is a low-complexity one-/two-feature coarsening; it can miss interactions beyond two features and depends on the chosen bin count and minimum cell support.
+- The reference support checks for all three estimators are diagnostics, not formal overlap guarantees.
+- OOF reference errors remain available as a utility, but the primary benchmark path uses a held-out historical cohort scored by the frozen predictor.
+- The null diagnostic has only 60 runs and cannot establish a precise family-wise false-alarm rate.
+- A result on these development seeds cannot be labelled confirmatory. A separate locked protocol, new seeds and preferably an independently authored benchmark are required.
 
 Do not promote this method to a production default or claim it outperforms existing approaches based only on this study.
