@@ -22,8 +22,8 @@ jobs:
         options: --health-cmd pg_isready --health-interval 5s --health-retries 10
     env: {OMP_NUM_THREADS: "1"}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: {python-version: "${{ matrix.python }}", cache: pip}
       - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
       - run: pip install -e ".[dev,server,s3]"
@@ -42,8 +42,8 @@ jobs:
     timeout-minutes: 15
     defaults: {run: {working-directory: web}}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: {node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json}
       - run: npm ci
       - run: npm run lint
@@ -57,8 +57,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: {python-version: "3.13"}
       - run: pip install pip-audit ".[server,s3]"
       - run: pip-audit --skip-editable
@@ -70,9 +70,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+      - name: Validate production Compose configuration
+        run: POSTGRES_PASSWORD=ci-only EMPIRICA_METRICS_TOKEN=ci-only EMPIRICA_DOMAIN=empirica.example.invalid docker compose -f docker-compose.yml -f deploy/production.yml config --quiet
       - run: docker compose up -d --build --wait --wait-timeout 300
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: {node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json}
       - run: npm ci && npx playwright install --with-deps chrome
         working-directory: web
