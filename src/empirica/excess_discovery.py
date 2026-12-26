@@ -189,12 +189,16 @@ def discover_excess(
             raise ValueError("each feature matrix must be 2D and match its 1D error vector")
         if len(x) < 10 or not np.isfinite(x).all() or not np.isfinite(error).all():
             raise ValueError("inputs must contain at least 10 finite rows")
-        if np.any((error < 0) | (error > 1)):
-            raise ValueError("error values must be in [0, 1]")
+        if x.shape[1] < 1:
+            raise ValueError("feature matrices must contain at least one feature")
+        if not np.isin(error, (0.0, 1.0)).all():
+            raise ValueError("error values must be binary (0 or 1)")
     if x_reference.shape[1] != x_search.shape[1] or x_reference.shape[1] != x_confirm.shape[1]:
         raise ValueError("reference, search and confirmation schemas must match")
     if not 0 < config.alpha < 1 or not 0 < config.min_reference_coverage <= 1:
         raise ValueError("alpha and minimum reference coverage must be in (0, 1]")
+    if not 0 <= config.max_overlap <= 1:
+        raise ValueError("maximum candidate overlap must be in [0, 1]")
     if not 0 < config.min_support < config.max_support < 1:
         raise ValueError("support bounds must satisfy 0 < min < max < 1")
     if config.max_candidates < 1 or config.n_thresholds < 2 or config.max_features < 1:
