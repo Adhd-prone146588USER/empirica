@@ -8,7 +8,7 @@ This is a **release candidate**, not a production release. It is intended for ev
 - FastAPI service, background worker, PostgreSQL persistence, and web application.
 - Docker Compose development stack and a production overlay with Caddy HTTPS termination.
 - Reproducible benchmark data, protocols, reports, security notes, and operational documentation.
-- Python wheel and source distribution attached to this release.
+- Python wheel and source distribution attached to this release, with SHA-256 checksums.
 
 ## Verification
 
@@ -28,10 +28,12 @@ Diagnosis remains experimental:
 
 See [the technical report](https://github.com/Adhd-prone146588USER/empirica/blob/main/docs/TECHNICAL_REPORT.md), [verification record](https://github.com/Adhd-prone146588USER/empirica/blob/main/docs/VERIFICATION.md), and [security notes](https://github.com/Adhd-prone146588USER/empirica/blob/main/SECURITY.md).
 
-## Install the Python package
+## Install
+
+The package is **not published on PyPI**. Download the source archive attached to this release, unpack it, then run:
 
 ```bash
-python -m pip install empirica-lab==1.0.0rc2
+python -m pip install ".[server]"
 ```
 
 For the full web platform, clone this tag and follow [the operations guide](https://github.com/Adhd-prone146588USER/empirica/blob/v1.0.0-rc.2/docs/OPERATIONS.md). A production deployment requires a Linux host, a domain, and operator-managed secrets.
