@@ -49,6 +49,8 @@ empirica discovery --seeds 1200-1202 --output artifacts/discovery-study.json --w
 
 Scenarios marked as withheld, `none`, and `deploy_label_error` are excluded from the recovery average. `deploy_label_error` is excluded because the final evaluator labels are clean, making the method's observed deployment label errors incomparable to final-test error.
 
+The JSON artifact records the package-source `code_version`, protocol path, aggregate summaries, null-diagnostic rates and per-case records. Preserve the artifact with the exact workflow run when reporting or comparing results.
+
 ## What this protocol cannot establish
 
 - Three seeds are far too few for stable scenario-level estimates or tight uncertainty intervals.
