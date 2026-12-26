@@ -1,5 +1,7 @@
 # EMPIRICA
 
+[![CI](https://github.com/Adhd-prone146588USER/empirica/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Adhd-prone146588USER/empirica/actions/workflows/ci.yml)
+
 **Find out why a model fails, by experiment, and hear it when the answer is "cannot tell".**
 
 A group of cases on which a model fails can come from wrong labels, missing data, a shortcut, a
