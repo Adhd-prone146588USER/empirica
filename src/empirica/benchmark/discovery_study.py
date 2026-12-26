@@ -104,7 +104,8 @@ def _case(args: tuple[Scenario, int]) -> list[dict[str, Any]]:
         return rows
 
 
-def run_discovery_study(seeds: tuple[int, ...], workers: int = 2) -> dict[str, Any]:
+def run_discovery_study(seeds: tuple[int, ...], workers: int = 2,
+                        null_seeds: tuple[int, ...] | None = None) -> dict[str, Any]:
     # Deployment-label faults are excluded: final labels are clean, so lifts are not comparable.
     faulty = [s for s in SCENARIOS
               if not s.withheld and s.name not in ("none", "deploy_label_error")]
@@ -119,18 +120,28 @@ def run_discovery_study(seeds: tuple[int, ...], workers: int = 2) -> dict[str, A
                        "mean_iou": float(g.iou.fillna(0).mean()),
                        "precision": float(g.precision.mean()), "recall": float(g.recall.mean()),
                        "lift_inflation": float(g.inflation.mean())}
-    return {"seeds": list(seeds), "methods": out, "null": _null_alarms()}
+    return {"seeds": list(seeds),
+            "null_seeds": list(null_seeds) if null_seeds is not None else None,
+            "methods": out, "null": _null_alarms(seeds=null_seeds)}
 
 
-def _null_alarms(runs: int = 60) -> dict[str, float]:
-    """Share of datasets with *homogeneous* error in which each method reports a slice."""
+def _null_alarms(runs: int = 60, seeds: tuple[int, ...] | None = None) -> dict[str, float]:
+    """Share of homogeneous-error datasets in which each method reports a slice.
+
+    Supplied seeds make each null dataset independently and reproducibly generated. Without
+    seeds, retain the original 60-dataset deterministic development diagnostic.
+    """
+    if seeds is not None and not seeds:
+        raise ValueError("null seeds must contain at least one seed")
     rng = np.random.default_rng(0)
     alarms = dict.fromkeys(METHODS, 0)
-    for _ in range(runs):
-        x, e = rng.normal(size=(2000, 6)), (rng.random(2000) < 0.25).astype(float)
+    n_runs = runs if seeds is None else len(seeds)
+    for i in range(n_runs):
+        sample_rng = rng if seeds is None else np.random.default_rng(seeds[i])
+        x, e = sample_rng.normal(size=(2000, 6)), (sample_rng.random(2000) < 0.25).astype(float)
         alarms[METHODS[0]] += any(f.confirmed for f in
                                   discover(x[:1000], e[:1000], x[1000:], e[1000:]))
         alarms[METHODS[1]] += v01_scanner(x, e) is not None
         alarms[METHODS[2]] += error_tree(x, e) is not None
         alarms[METHODS[3]] += sliceline_score(x, e) is not None
-    return {m: k / runs for m, k in alarms.items()}
+    return {m: k / n_runs for m, k in alarms.items()}
