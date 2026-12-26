@@ -8,8 +8,7 @@ the same historical labels are not used for both candidate selection and confirm
 from __future__ import annotations
 
 from dataclasses import dataclass
-from itertools import combinations
-from typing import TypeVar
+from itertools import combinations, product
 
 import numpy as np
 from scipy.stats import t, ttest_ind
@@ -38,7 +37,6 @@ class CoarsenedConfig(ExcessConfig):
 
 
 Candidate = tuple[Slice, float, float]
-ConfigT = TypeVar("ConfigT", bound=ExcessConfig)
 
 
 def _validate(
@@ -237,7 +235,12 @@ def discover_matched_reference(
     """
     config = config or MatchedConfig()
     _validate(x_reference, error_reference, x_search, error_search, x_confirm, error_confirm, config)
-    if config.max_density_weight <= 1 or config.min_reference_ess < 2:
+    if (
+        not np.isfinite(config.max_density_weight)
+        or config.max_density_weight <= 1
+        or not np.isfinite(config.min_reference_ess)
+        or config.min_reference_ess < 2
+    ):
         raise ValueError("density weight cap must exceed 1 and minimum reference ESS must be >= 2")
     fit_rows, confirm_rows = _split_reference(len(x_reference), config.random_state)
     weights = _density_ratio_weights(x_reference, x_search, config.max_density_weight)
@@ -337,9 +340,7 @@ def _coarsened_candidates(
     feature_pairs.extend(combinations(range(x_reference.shape[1]), 2))
     ranked: list[tuple[Slice, np.ndarray, float, float]] = []
     for features in feature_pairs:
-        bins = [range(per_feature_bins[feature]) for feature in features]
-        import itertools
-        for cell in itertools.product(*bins):
+        for cell in product(*(range(per_feature_bins[feature]) for feature in features)):
             conditions: list[Condition] = []
             for feature, cell_id in zip(features, cell, strict=True):
                 if per_feature_bins[feature] < 2:
