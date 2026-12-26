@@ -23,12 +23,16 @@ from empirica.excess_discovery import ExcessConfig, discover_excess
 from empirica.learner import LearnerConfig, errors, fit
 from empirica.ledger import code_version
 from empirica.legacy_discovery import discover_error_slices
+from empirica.reference_estimators import (
+    CoarsenedConfig, MatchedConfig, discover_coarsened_reference,
+    discover_matched_reference,
+)
 from empirica.types import Condition, FloatArray, IntArray, Slice
 
 Found = tuple[Slice, float] | None
 METHODS = (
-    "v0.2 split search", "reference-conditioned", "v0.1 scanner",
-    "error tree", "SliceLine score",
+    "v0.2 split search", "matched reference (A)", "reference-conditioned (B)",
+    "coarsened reference (C)", "v0.1 scanner", "error tree", "SliceLine score",
 )
 
 
@@ -148,17 +152,27 @@ def _case(args: tuple[Scenario, int]) -> list[dict[str, Any]]:
         e1 = errors(model, *env.search)
         e2 = errors(model, d.x_deploy, d.y_deploy)
         first = next((f for f in discover(env.search[0], e1, d.x_deploy, e2) if f.confirmed), None)
+        matched = next((f for f in discover_matched_reference(
+            x_reference, reference_errors, env.search[0], e1, d.x_deploy, e2,
+            MatchedConfig(random_state=seed),
+        ) if f.confirmed), None)
         excess = next((f for f in discover_excess(
             x_reference, reference_errors, env.search[0], e1, d.x_deploy, e2,
             ExcessConfig(random_state=seed),
         ) if f.confirmed), None)
+        coarsened = next((f for f in discover_coarsened_reference(
+            x_reference, reference_errors, env.search[0], e1, d.x_deploy, e2,
+            CoarsenedConfig(random_state=seed),
+        ) if f.confirmed), None)
         heuristic = _heuristic_baselines(env.search[0], e1, d.x_deploy, e2)
         found = {
             METHODS[0]: (first.where, first.confirm_lift) if first else None,
-            METHODS[1]: (excess.where, excess.confirm_excess) if excess else None,
-            METHODS[2]: heuristic[METHODS[2]],
-            METHODS[3]: heuristic[METHODS[3]],
+            METHODS[1]: (matched.where, matched.confirm_excess) if matched else None,
+            METHODS[2]: (excess.where, excess.confirm_excess) if excess else None,
+            METHODS[3]: (coarsened.where, coarsened.confirm_excess) if coarsened else None,
             METHODS[4]: heuristic[METHODS[4]],
+            METHODS[5]: heuristic[METHODS[5]],
+            METHODS[6]: heuristic[METHODS[6]],
         }
         final_err = errors(model, truth.x_final, truth.y_final)
         true = truth.where.mask(truth.x_final)
@@ -172,7 +186,7 @@ def _case(args: tuple[Scenario, int]) -> list[dict[str, Any]]:
                         "precision": float(true[m].mean()), "recall": float(m[true].mean())}
                 # Reference-conditioned excess and slice-vs-complement lift are different
                 # estimands; do not subtract one from the other.
-                if method != METHODS[1]:
+                if method not in (METHODS[1], METHODS[2], METHODS[3]):
                     row["lift_gap"] = hit[1] - float(
                         final_err[m].mean() - final_err[~m].mean()
                     )
@@ -227,10 +241,18 @@ def _null_alarms(runs: int = 60) -> dict[str, float]:
         x_confirm, e_confirm = x[1400:], e[1400:]
         alarms[METHODS[0]] += any(f.confirmed for f in
                                   discover(x_search, e_search, x_confirm, e_confirm))
+        matched = discover_matched_reference(
+            x_reference, e_reference, x_search, e_search, x_confirm, e_confirm
+        )
+        alarms[METHODS[1]] += any(f.confirmed for f in matched)
         excess = discover_excess(
             x_reference, e_reference, x_search, e_search, x_confirm, e_confirm
         )
-        alarms[METHODS[1]] += any(f.confirmed for f in excess)
+        alarms[METHODS[2]] += any(f.confirmed for f in excess)
+        coarsened = discover_coarsened_reference(
+            x_reference, e_reference, x_search, e_search, x_confirm, e_confirm
+        )
+        alarms[METHODS[3]] += any(f.confirmed for f in coarsened)
         heuristic = _heuristic_baselines(x_search, e_search, x_confirm, e_confirm)
         for name, finding in heuristic.items():
             alarms[name] += finding is not None
