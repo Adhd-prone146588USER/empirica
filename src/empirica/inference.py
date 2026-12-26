@@ -54,7 +54,7 @@ class _StudentT:
 
     @classmethod
     def of(cls, mean: FloatArray, scale: FloatArray, dof: float) -> _StudentT:
-        return cls(mean, np.linalg.cholesky(scale), dof)
+        return cls(mean, np.asarray(np.linalg.cholesky(scale), dtype=np.float64), dof)
 
     def logpdf(self, x: FloatArray) -> FloatArray:
         d = len(self.mean)
