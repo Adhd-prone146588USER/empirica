@@ -168,10 +168,10 @@ def _threshold_candidates(
     x: FloatArray, config: ExcessConfig
 ) -> list[tuple[Slice, np.ndarray]]:
     conditions: list[Condition] = []
-    feature_ids = range(x.shape[1])
+    feature_ids: list[int] = list(range(x.shape[1]))
     if x.shape[1] > config.max_features:
         variances = np.var(x, axis=0)
-        feature_ids = np.argsort(variances)[-config.max_features:]
+        feature_ids = np.argsort(variances)[-config.max_features:].tolist()
     for feature in feature_ids:
         thresholds = np.unique(
             np.quantile(x[:, feature], np.linspace(0.1, 0.9, config.n_thresholds))
@@ -336,7 +336,9 @@ def _coarsened_candidates(
     """Enumerate supported one- and two-feature cells defined from reference X quantiles."""
     edges = _bin_edges(x_reference, config.n_bins)
     per_feature_bins = [len(edge) - 1 for edge in edges]
-    feature_pairs = [(feature,) for feature in range(x_reference.shape[1])]
+    feature_pairs: list[tuple[int, ...]] = [
+        (feature,) for feature in range(x_reference.shape[1])
+    ]
     feature_pairs.extend(combinations(range(x_reference.shape[1]), 2))
     ranked: list[tuple[Slice, np.ndarray, float, float]] = []
     for features in feature_pairs:
