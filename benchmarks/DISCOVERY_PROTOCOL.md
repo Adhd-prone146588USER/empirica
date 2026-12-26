@@ -51,6 +51,49 @@ Scenarios marked as withheld, `none`, and `deploy_label_error` are excluded from
 
 The JSON artifact records the package-source `code_version`, protocol path, aggregate summaries, null-diagnostic rates and per-case records. Preserve the artifact with the exact workflow run when reporting or comparing results.
 
+
+## Observed exploratory results (CI run 51941817750)
+
+The bounded run completed on commit `6a1cff5e650cf1400e44e244f7fc2666f035d03e`, with code version
+`e711db00c4052ee6c02513f613321e2a683428bf813368cb88a6b07fca1e624c`. It evaluated 12 eligible
+fault scenarios × 3 seeds (36 cases per method) and 60 homogeneous-error null datasets.
+
+| Method | Found | IoU > 0.5, all cases | Mean IoU, misses = 0 | Precision when found | Recall when found | Null alarms |
+|---|---:|---:|---:|---:|---:|---:|
+| v0.2 split search | 36/36 (100.0%) | 36/36 (100.0%) | 0.8755 | 0.9247 | 0.9494 | 2/60 (3.3%) |
+| Reference-conditioned B | 24/36 (66.7%) | 10/36 (27.8%) | 0.2958 | 0.5180 | 0.5643 | 11/60 (18.3%) |
+| v0.1 scanner | 36/36 (100.0%) | 27/36 (75.0%) | 0.7249 | 0.7518 | 0.8878 | 0/60 (0.0%) |
+| Error tree | 36/36 (100.0%) | 23/36 (63.9%) | 0.6638 | 0.6808 | 0.8651 | 2/60 (3.3%) |
+| SliceLine score | 36/36 (100.0%) | 31/36 (86.1%) | 0.7997 | 0.8561 | 0.8538 | 1/60 (1.7%) |
+
+Precision and recall are conditional on a confirmed finding. Mean IoU and the IoU-over-0.5 recovery
+fraction count missed findings as zero. The null-alarm fraction is a coarse estimate from only 60
+datasets; do not interpret these point estimates as precise calibrated family-wise error rates.
+
+Estimator B failed both relevant preliminary gates in this development run: its IoU-over-0.5
+recovery was far below v0.2, and its observed null-alarm fraction (11/60) exceeded the 5% target.
+Its overall detection rate was also lower. The current implementation should **not** replace the
+existing discovery method and should not be described as an improvement.
+
+The failure was not uniform across scenarios. B recovered the planted region most consistently in
+the shortcut scenario (3/3 cases with IoU > 0.5), and in 2/3 cases for concept reversal and
+systematic label faults. It had no IoU > 0.5 recoveries for intrinsic, covariate, label-random,
+train-feature-corruption or underfit scenarios, and found no candidate in the
+label-random-plus-shortcut compound scenario (0/3). These are descriptive counts with only three
+seeds per scenario, not stable subgroup estimates.
+
+This is a negative exploratory result, not a confirmatory test. The model-fitting uncertainty in
+the reference-risk regressor is not propagated into B's confirmation p-values or confidence bound;
+the null smoke test is therefore especially important and currently flags a serious calibration
+problem. Do not tune on these seeds and then reuse them as confirmatory evidence. Any revised
+Estimator B, or any future A/C implementation, needs new development seeds, a separate locked
+confirmatory protocol, stronger uncertainty treatment and independent review.
+
+Artifact: `discovery-study-development-seeds-1200-1202`, uploaded by CI run
+[51941817750](https://github.com/Adhd-prone146588USER/empirica/actions/runs/51941817750).
+Its recorded SHA-256 digest is
+`ec03ea082c52136f2a3d9bee7195b08e72220a0ffaac2958b1ebab72323f096e`; it expires 2027-01-25.
+
 ## What this protocol cannot establish
 
 - Three seeds are far too few for stable scenario-level estimates or tight uncertainty intervals.
