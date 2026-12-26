@@ -14,8 +14,10 @@ from scipy.stats import ttest_ind
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.neighbors import NearestNeighbors
 from sklearn.preprocessing import StandardScaler
+from sklearn.model_selection import StratifiedKFold
 
-from empirica.types import Condition, FloatArray, Slice
+from empirica.learner import Learner, errors, fit
+from empirica.types import Condition, FloatArray, IntArray, Slice
 
 
 @dataclass(frozen=True)
@@ -246,3 +248,35 @@ def discover_excess(
         )
         for item, q in zip(raw, adjusted, strict=True)
     ]
+
+
+def out_of_fold_reference_errors(
+    learner: Learner,
+    x_reference: FloatArray,
+    y_reference: IntArray,
+    n_splits: int = 5,
+    random_state: int = 0,
+) -> FloatArray:
+    """Estimate historical error with fold-held-out fits of the same learner recipe.
+
+    Each row is scored only by a model that did not train on that row. This estimates the
+    reference risk of the training procedure, not the in-sample error of a final model fitted
+    on every reference row. For an exact frozen-model baseline, use a genuinely held-out
+    historical cohort scored by that frozen model instead.
+    """
+    if x_reference.ndim != 2 or y_reference.ndim != 1 or len(x_reference) != len(y_reference):
+        raise ValueError("reference features and labels must have matching 2D/1D shapes")
+    if len(x_reference) < n_splits or n_splits < 2:
+        raise ValueError("n_splits must be at least 2 and no greater than the row count")
+    _, counts = np.unique(y_reference, return_counts=True)
+    if len(counts) != 2 or int(counts.min()) < n_splits:
+        raise ValueError("each binary class must contain at least n_splits rows")
+
+    splitter = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=random_state)
+    result = np.empty(len(y_reference), dtype=np.float64)
+    for train_rows, held_out_rows in splitter.split(x_reference, y_reference):
+        model = fit(learner, x_reference[train_rows], y_reference[train_rows])
+        result[held_out_rows] = errors(
+            model, x_reference[held_out_rows], y_reference[held_out_rows]
+        )
+    return result
