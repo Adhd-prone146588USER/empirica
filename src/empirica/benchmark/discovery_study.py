@@ -24,7 +24,9 @@ from empirica.learner import LearnerConfig, errors, fit
 from empirica.ledger import code_version
 from empirica.legacy_discovery import discover_error_slices
 from empirica.reference_estimators import (
-    CoarsenedConfig, MatchedConfig, discover_coarsened_reference,
+    CoarsenedConfig,
+    MatchedConfig,
+    discover_coarsened_reference,
     discover_matched_reference,
 )
 from empirica.types import Condition, FloatArray, IntArray, Slice
