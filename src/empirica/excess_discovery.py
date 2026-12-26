@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
-from scipy.stats import t, ttest_1samp
+from scipy.stats import t, ttest_ind
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.model_selection import StratifiedKFold
 from sklearn.neighbors import NearestNeighbors
@@ -170,13 +170,16 @@ def discover_excess(
     error_confirm: FloatArray,
     config: ExcessConfig | None = None,
 ) -> list[ExcessFinding]:
-    """Find regions whose deployment error exceeds their estimated historical risk.
+    """Find regions whose deployment error exceeds estimated historical risk.
 
-    `error_reference_oof` must contain out-of-fold errors from the same learner recipe, or
-    errors from a genuinely held-out reference cohort scored by the frozen predictor.
+    The historical cohort is split into a risk-model training partition and an independent
+    residual-validation partition. Candidate slices are selected using deployment-search
+    labels and model predictions only. Confirmation compares deployment residuals with the
+    independent historical validation residuals for the same candidate, not with zero. This
+    makes the historical baseline's sampling variance visible and avoids reusing the same
+    historical error labels for model fitting and the confirmatory reference comparison.
+
     Search and confirmation deployment partitions must be disjoint and fixed before this call.
-    The reference model is never fitted on deployment labels. Candidates with inadequate
-    reference support are returned as unconfirmed with p=1 rather than extrapolated.
     """
     config = config or ExcessConfig()
     arrays = (
@@ -195,6 +198,8 @@ def discover_excess(
             raise ValueError("error values must be binary (0 or 1)")
     if x_reference.shape[1] != x_search.shape[1] or x_reference.shape[1] != x_confirm.shape[1]:
         raise ValueError("reference, search and confirmation schemas must match")
+    if len(x_reference) < 40:
+        raise ValueError("reference cohort must contain at least 40 rows")
     if not 0 < config.alpha < 1 or not 0 < config.min_reference_coverage <= 1:
         raise ValueError("alpha and minimum reference coverage must be in (0, 1]")
     if not 0 <= config.max_overlap <= 1:
@@ -204,14 +209,28 @@ def discover_excess(
     if config.max_candidates < 1 or config.n_thresholds < 2 or config.max_features < 1:
         raise ValueError("candidate, threshold and feature limits must be positive")
 
+    # Fit the historical risk model on one partition and reserve the other for an
+    # independent residual baseline used only at confirmation time.
+    reference_rows = np.random.default_rng(config.random_state).permutation(len(x_reference))
+    fit_count = int(round(2 * len(reference_rows) / 3))
+    fit_rows, validation_rows = reference_rows[:fit_count], reference_rows[fit_count:]
+    if len(fit_rows) < 20 or len(validation_rows) < 10:
+        raise ValueError("reference cohort is too small for fit and residual-validation splits")
+
     reference_model = HistGradientBoostingRegressor(
         max_iter=100, max_leaf_nodes=15, min_samples_leaf=20,
         random_state=config.random_state,
-    ).fit(x_reference, error_reference_oof)
+    ).fit(x_reference[fit_rows], error_reference_oof[fit_rows])
     expected_search = np.clip(reference_model.predict(x_search), 0, 1)
     expected_confirm = np.clip(reference_model.predict(x_confirm), 0, 1)
+    expected_reference_validation = np.clip(
+        reference_model.predict(x_reference[validation_rows]), 0, 1
+    )
     residual_search = error_search - expected_search
     residual_confirm = error_confirm - expected_confirm
+    residual_reference_validation = (
+        error_reference_oof[validation_rows] - expected_reference_validation
+    )
 
     candidates = _candidate_slices(x_search, residual_search, config)
     if not candidates:
@@ -219,24 +238,39 @@ def discover_excess(
     raw: list[tuple[Slice, float, float, float, int, float, float]] = []
     for where, search_lift in candidates:
         mask_confirm = where.mask(x_confirm)
-        if mask_confirm.sum() < 2:
-            raw.append((where, search_lift, 0.0, -1.0, int(mask_confirm.sum()), 0.0, 1.0))
+        mask_reference_validation = where.mask(x_reference[validation_rows])
+        n_confirm = int(mask_confirm.sum())
+        n_reference_validation = int(mask_reference_validation.sum())
+        if n_confirm < 2 or n_reference_validation < 2:
+            raw.append((where, search_lift, 0.0, -1.0, n_confirm, 0.0, 1.0))
             continue
-        coverage = _reference_coverage(
-            x_reference, x_confirm[mask_confirm]
-        )
+        coverage = _reference_coverage(x_reference, x_confirm[mask_confirm])
         if coverage < config.min_reference_coverage:
-            raw.append((where, search_lift, 0.0, -1.0, int(mask_confirm.sum()), coverage, 1.0))
+            raw.append((where, search_lift, 0.0, -1.0, n_confirm, coverage, 1.0))
             continue
-        inside = residual_confirm[mask_confirm]
-        test = ttest_1samp(inside, 0.0, alternative="greater")
-        se = float(inside.std(ddof=1) / np.sqrt(len(inside)))
-        excess = float(inside.mean())
-        # Bonferroni lower bound is simultaneous over at most max_candidates findings.
-        critical = float(t.ppf(1 - config.alpha / config.max_candidates, len(inside) - 1))
-        lower = float(excess - critical * se)
-        p_value = float(test.pvalue) if np.isfinite(test.pvalue) else 1.0
-        raw.append((where, search_lift, excess, lower, len(inside), coverage, p_value))
+
+        deployment_residual = residual_confirm[mask_confirm]
+        reference_residual = residual_reference_validation[mask_reference_validation]
+        test = ttest_ind(
+            deployment_residual, reference_residual,
+            equal_var=False, alternative="greater",
+        )
+        deploy_variance = float(deployment_residual.var(ddof=1) / len(deployment_residual))
+        reference_variance = float(reference_residual.var(ddof=1) / len(reference_residual))
+        variance = deploy_variance + reference_variance
+        excess = float(deployment_residual.mean() - reference_residual.mean())
+        if not np.isfinite(variance) or variance <= 0:
+            lower, p_value = -1.0, 1.0
+        else:
+            denominator = (
+                deploy_variance**2 / max(len(deployment_residual) - 1, 1)
+                + reference_variance**2 / max(len(reference_residual) - 1, 1)
+            )
+            degrees = variance**2 / denominator if denominator > 0 else 1.0
+            critical = float(t.ppf(1 - config.alpha / config.max_candidates, degrees))
+            lower = float(excess - critical * np.sqrt(variance))
+            p_value = float(test.pvalue) if np.isfinite(test.pvalue) else 1.0
+        raw.append((where, search_lift, excess, lower, n_confirm, coverage, p_value))
 
     adjusted = _holm(np.asarray([item[-1] for item in raw], dtype=float))
     return [
