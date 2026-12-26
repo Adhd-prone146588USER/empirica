@@ -324,6 +324,7 @@ def _bin_condition(feature: int, edges: np.ndarray, cell: int) -> tuple[Conditio
 
 def _coarsened_candidates(
     x_reference: FloatArray,
+    x_reference_fit: FloatArray,
     error_reference_fit: FloatArray,
     x_search: FloatArray,
     error_search: FloatArray,
@@ -352,10 +353,10 @@ def _coarsened_candidates(
             support = float(search_mask.mean())
             if not config.min_support <= support <= config.max_support:
                 continue
-            reference_mask = where.mask(x_reference)
+            reference_mask = where.mask(x_reference_fit)
             n_reference = int(reference_mask.sum())
             n_search = int(search_mask.sum())
-            if n_reference < 2 * config.min_cell_count or n_search < 10:
+            if n_reference < config.min_cell_count or n_search < 10:
                 continue
             reference_rate = float(error_reference_fit[reference_mask].mean())
             search_error = error_search[search_mask]
@@ -397,7 +398,7 @@ def discover_coarsened_reference(
     x_ref_fit = x_reference[fit_rows]
     x_ref_confirm = x_reference[confirm_rows]
     ranked = _coarsened_candidates(
-        x_reference, error_reference, x_search, error_search, config
+        x_reference, x_ref_fit, fit_errors, x_search, error_search, config
     )
     selected = _select_candidates(ranked, config)
 
