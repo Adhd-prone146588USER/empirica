@@ -23,7 +23,7 @@ from empirica.excess_discovery import ExcessConfig, discover_excess
 from empirica.learner import LearnerConfig, errors, fit
 from empirica.ledger import code_version
 from empirica.legacy_discovery import discover_error_slices
-from empirica.types import Condition, FloatArray, Slice
+from empirica.types import Condition, FloatArray, IntArray, Slice
 
 Found = tuple[Slice, float] | None
 METHODS = (
@@ -142,7 +142,7 @@ def _case(args: tuple[Scenario, int]) -> list[dict[str, Any]]:
         d = env.data
         # Freeze one predictor on the fit cohort. Score a disjoint historical reference cohort
         # and both deployment partitions with that exact same predictor.
-        model, x_reference, y_reference, reference_errors = _fit_reference_cohort(
+        model, x_reference, _y_reference, reference_errors = _fit_reference_cohort(
             d.x_train, d.y_train, seed
         )
         e1 = errors(model, *env.search)
