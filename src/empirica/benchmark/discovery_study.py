@@ -11,6 +11,8 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+from scipy.stats import fisher_exact
+from sklearn.model_selection import train_test_split
 from sklearn.tree import DecisionTreeClassifier
 from threadpoolctl import threadpool_limits
 
@@ -81,26 +83,71 @@ def sliceline_score(x: FloatArray, err: FloatArray, alpha: float = 0.95) -> Foun
     return where, float(err[inside].mean() - err[~inside].mean())
 
 
+def _confirm_candidate(
+    candidate: Found, x_confirm: FloatArray, err_confirm: FloatArray, alpha: float = 0.05
+) -> Found:
+    """Confirm one search-selected candidate on untouched rows against its complement."""
+    if candidate is None:
+        return None
+    where, _ = candidate
+    mask = where.mask(x_confirm)
+    n_inside, n_outside = int(mask.sum()), int((~mask).sum())
+    if n_inside == 0 or n_outside == 0:
+        return None
+    a = int(err_confirm[mask].sum())
+    b = int(err_confirm[~mask].sum())
+    p_value = float(fisher_exact(
+        [[a, n_inside - a], [b, n_outside - b]], alternative="greater"
+    ).pvalue)
+    lift = float(err_confirm[mask].mean() - err_confirm[~mask].mean())
+    return (where, lift) if lift > 0 and p_value <= alpha else None
+
+
+def _heuristic_baselines(
+    x_search: FloatArray,
+    err_search: FloatArray,
+    x_confirm: FloatArray,
+    err_confirm: FloatArray,
+) -> dict[str, Found]:
+    """Select heuristic candidates on search rows only; confirm each once on held-out rows."""
+    candidates = {
+        METHODS[2]: v01_scanner(x_search, err_search),
+        METHODS[3]: error_tree(x_search, err_search),
+        METHODS[4]: sliceline_score(x_search, err_search),
+    }
+    return {
+        name: _confirm_candidate(candidate, x_confirm, err_confirm)
+        for name, candidate in candidates.items()
+    }
+
+
 def _case(args: tuple[Scenario, int]) -> list[dict[str, Any]]:
     scenario, seed = args
     with threadpool_limits(1):
         env, truth = make_case(scenario, seed)
         d = env.data
-        model = fit(LearnerConfig(), d.x_train, d.y_train)
-        e1, e2 = errors(model, *env.search), errors(model, d.x_deploy, d.y_deploy)
-        x, e = np.vstack([env.search[0], d.x_deploy]), np.concatenate([e1, e2])
-        first = next((f for f in discover(env.search[0], e1, d.x_deploy, e2) if f.confirmed), None)
-        reference_errors = out_of_fold_reference_errors(
-            LearnerConfig(), d.x_train, d.y_train, n_splits=5, random_state=seed
+        # Freeze one predictor on the fit cohort. Score a disjoint historical reference cohort
+        # and both deployment partitions with that exact same predictor.
+        x_fit, x_reference, y_fit, y_reference = train_test_split(
+            d.x_train, d.y_train, test_size=0.25, random_state=seed, stratify=d.y_train
         )
+        model = fit(LearnerConfig(), x_fit, y_fit)
+        reference_errors = errors(model, x_reference, y_reference)
+        e1 = errors(model, *env.search)
+        e2 = errors(model, d.x_deploy, d.y_deploy)
+        first = next((f for f in discover(env.search[0], e1, d.x_deploy, e2) if f.confirmed), None)
         excess = next((f for f in discover_excess(
-            d.x_train, reference_errors, env.search[0], e1, d.x_deploy, e2,
+            x_reference, reference_errors, env.search[0], e1, d.x_deploy, e2,
             ExcessConfig(random_state=seed),
         ) if f.confirmed), None)
-        found = dict(zip(METHODS, (
-            (first.where, first.confirm_lift) if first else None,
-            (excess.where, excess.confirm_excess) if excess else None,
-            v01_scanner(x, e), error_tree(x, e), sliceline_score(x, e)), strict=True))
+        heuristic = _heuristic_baselines(env.search[0], e1, d.x_deploy, e2)
+        found = {
+            METHODS[0]: (first.where, first.confirm_lift) if first else None,
+            METHODS[1]: (excess.where, excess.confirm_excess) if excess else None,
+            METHODS[2]: heuristic[METHODS[2]],
+            METHODS[3]: heuristic[METHODS[3]],
+            METHODS[4]: heuristic[METHODS[4]],
+        }
         final_err = errors(model, truth.x_final, truth.y_final)
         true = truth.where.mask(truth.x_final)
         rows = []
@@ -140,13 +187,16 @@ def _null_alarms(runs: int = 60) -> dict[str, float]:
     alarms = dict.fromkeys(METHODS, 0)
     for _ in range(runs):
         x, e = rng.normal(size=(2000, 6)), (rng.random(2000) < 0.25).astype(float)
+        x_reference, e_reference = x[:800], e[:800]
+        x_search, e_search = x[800:1400], e[800:1400]
+        x_confirm, e_confirm = x[1400:], e[1400:]
         alarms[METHODS[0]] += any(f.confirmed for f in
-                                  discover(x[:1000], e[:1000], x[1000:], e[1000:]))
+                                  discover(x_search, e_search, x_confirm, e_confirm))
         excess = discover_excess(
-            x[:1000], e[:1000], x[1000:1500], e[1000:1500], x[1500:], e[1500:]
+            x_reference, e_reference, x_search, e_search, x_confirm, e_confirm
         )
         alarms[METHODS[1]] += any(f.confirmed for f in excess)
-        alarms[METHODS[2]] += v01_scanner(x, e) is not None
-        alarms[METHODS[3]] += error_tree(x, e) is not None
-        alarms[METHODS[4]] += sliceline_score(x, e) is not None
+        heuristic = _heuristic_baselines(x_search, e_search, x_confirm, e_confirm)
+        for name, finding in heuristic.items():
+            alarms[name] += finding is not None
     return {m: k / runs for m, k in alarms.items()}
