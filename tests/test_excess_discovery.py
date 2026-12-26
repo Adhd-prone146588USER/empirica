@@ -70,7 +70,7 @@ def test_rejects_invalid_error_values():
     x_search, e_search = _data(8, 100)
     x_confirm, e_confirm = _data(9, 100)
     e_ref[0] = 2
-    with pytest.raises(ValueError, match="in \\[0, 1\\]"):
+    with pytest.raises(ValueError, match="binary"):
         discover_excess(x_ref, e_ref, x_search, e_search, x_confirm, e_confirm)
 
 
