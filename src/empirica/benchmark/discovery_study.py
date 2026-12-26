@@ -6,8 +6,8 @@ scoring function over this package's candidate grid. They are not the original s
 
 from __future__ import annotations
 
-from concurrent.futures import ProcessPoolExecutor
 import json
+from concurrent.futures import ProcessPoolExecutor
 from typing import Any
 
 import numpy as np
