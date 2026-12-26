@@ -1,4 +1,4 @@
-"""Compare slice-discovery methods given the same labelled deployment rows.
+"""Compare slice-discovery methods with isolated search, confirmation and final-test cohorts.
 
 Baselines are reimplementations: the v0.1 scanner, a depth-2 error tree, and the SliceLine
 scoring function over this package's candidate grid. They are not the original systems.
@@ -18,7 +18,7 @@ from threadpoolctl import threadpool_limits
 
 from empirica.benchmark.generator import SCENARIOS, Scenario, make_case
 from empirica.discovery import discover
-from empirica.excess_discovery import ExcessConfig, discover_excess, out_of_fold_reference_errors
+from empirica.excess_discovery import ExcessConfig, discover_excess
 from empirica.learner import LearnerConfig, errors, fit
 from empirica.legacy_discovery import discover_error_slices
 from empirica.types import Condition, FloatArray, Slice
@@ -167,8 +167,13 @@ def _case(args: tuple[Scenario, int]) -> list[dict[str, Any]]:
             if hit is not None:
                 m = hit[0].mask(truth.x_final)
                 row |= {"iou": float((m & true).sum() / (m | true).sum()),
-                        "precision": float(true[m].mean()), "recall": float(m[true].mean()),
-                        "inflation": hit[1] - float(final_err[m].mean() - final_err[~m].mean())}
+                        "precision": float(true[m].mean()), "recall": float(m[true].mean())}
+                # Reference-conditioned excess and slice-vs-complement lift are different
+                # estimands; do not subtract one from the other.
+                if method != METHODS[1]:
+                    row["lift_gap"] = hit[1] - float(
+                        final_err[m].mean() - final_err[~m].mean()
+                    )
             rows.append(row)
         return rows
 
@@ -183,12 +188,18 @@ def run_discovery_study(seeds: tuple[int, ...], workers: int = 2) -> dict[str, A
     out = {}
     for method in METHODS:
         g = frame[frame.method == method]
-        out[method] = {"n": len(g), "found": float(g.found.mean()),
-                       "recovered_iou_over_half": float((g.iou.fillna(0) > 0.5).mean()),
-                       "mean_iou": float(g.iou.fillna(0).mean()),
-                       "precision": float(g.precision.mean()), "recall": float(g.recall.mean()),
-                       "lift_inflation": float(g.inflation.mean())}
-    return {"seeds": list(seeds), "methods": out, "null": _null_alarms()}
+        out[method] = {
+            "n": len(g),
+            "found": float(g.found.mean()),
+            "recovered_iou_over_half": float((g.iou.fillna(0) > 0.5).mean()),
+            "mean_iou": float(g.iou.fillna(0).mean()),
+            "precision_when_found": float(g.precision.mean()) if g.precision.notna().any() else None,
+            "recall_when_found": float(g.recall.mean()) if g.recall.notna().any() else None,
+            "confirm_lift_gap_when_comparable": (
+                float(g.lift_gap.mean()) if "lift_gap" in g and g.lift_gap.notna().any() else None
+            ),
+        }
+    return {"seeds": list(seeds), "methods": out, "null_runs": 60, "null": _null_alarms()}
 
 
 def _null_alarms(runs: int = 60) -> dict[str, float]:
