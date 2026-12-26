@@ -188,15 +188,19 @@ def run_discovery_study(seeds: tuple[int, ...], workers: int = 2) -> dict[str, A
     out = {}
     for method in METHODS:
         g = frame[frame.method == method]
+        iou = g["iou"] if "iou" in g else pd.Series(np.zeros(len(g)))
+        precision = g["precision"] if "precision" in g else pd.Series(dtype=float)
+        recall = g["recall"] if "recall" in g else pd.Series(dtype=float)
+        lift_gap = g["lift_gap"] if "lift_gap" in g else pd.Series(dtype=float)
         out[method] = {
             "n": len(g),
             "found": float(g.found.mean()),
-            "recovered_iou_over_half": float((g.iou.fillna(0) > 0.5).mean()),
-            "mean_iou": float(g.iou.fillna(0).mean()),
-            "precision_when_found": float(g.precision.mean()) if g.precision.notna().any() else None,
-            "recall_when_found": float(g.recall.mean()) if g.recall.notna().any() else None,
+            "recovered_iou_over_half": float((iou.fillna(0) > 0.5).mean()),
+            "mean_iou": float(iou.fillna(0).mean()),
+            "precision_when_found": float(precision.mean()) if precision.notna().any() else None,
+            "recall_when_found": float(recall.mean()) if recall.notna().any() else None,
             "confirm_lift_gap_when_comparable": (
-                float(g.lift_gap.mean()) if "lift_gap" in g and g.lift_gap.notna().any() else None
+                float(lift_gap.mean()) if lift_gap.notna().any() else None
             ),
         }
     return {"seeds": list(seeds), "methods": out, "null_runs": 60, "null": _null_alarms()}
