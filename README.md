@@ -62,6 +62,10 @@ Models trained here: gradient boosting, random forest, logistic regression, and 
 `torch` is installed. Text, image, graph and language-model evaluations go through the second row.
 Their raw inputs are not analysed.
 
+## License
+
+EMPIRICA is licensed under the [Apache License 2.0](LICENSE).
+
 ## Documentation
 
 | | |
