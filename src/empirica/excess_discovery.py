@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
-from scipy.stats import t, ttest_ind
+from scipy.stats import t, ttest_1samp
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.model_selection import StratifiedKFold
 from sklearn.neighbors import NearestNeighbors
@@ -98,15 +98,11 @@ def _candidate_slices(
                 for op in (">", "<="):
                     mask = x[:, feature] > threshold if op == ">" else x[:, feature] <= threshold
                     if config.min_support <= mask.mean() <= config.max_support:
-                        other = ~mask
-                        denom = np.sqrt(
-                            residual[mask].var() / max(mask.sum(), 1)
-                            + residual[other].var() / max(other.sum(), 1)
-                        )
-                        if denom > 0:
-                            best = max(best, float(
-                                (residual[mask].mean() - residual[other].mean()) / denom
-                            ))
+                        n_in = int(mask.sum())
+                        if n_in >= 2:
+                            se = residual[mask].std(ddof=1) / np.sqrt(n_in)
+                            if se > 0:
+                                best = max(best, float(residual[mask].mean() / se))
             single_scores.append((best, feature))
         feature_ids = [j for _, j in sorted(single_scores, reverse=True)[: config.max_features]]
 
@@ -136,20 +132,18 @@ def _candidate_slices(
             if not config.min_support <= support <= config.max_support:
                 continue
             mask = masks[:, i] & masks[:, j] if i != j else masks[:, i]
-            outside = ~mask
-            n_in, n_out = int(mask.sum()), int(outside.sum())
-            if n_in < 2 or n_out < 2:
+            n_in = int(mask.sum())
+            if n_in < 2:
                 continue
-            mean_in, mean_out = float(residual[mask].mean()), float(residual[outside].mean())
-            var_in, var_out = float(residual[mask].var()), float(residual[outside].var())
-            se = np.sqrt(var_in / n_in + var_out / n_out)
+            mean_in = float(residual[mask].mean())
+            se = float(residual[mask].std(ddof=1) / np.sqrt(n_in))
             if not np.isfinite(se) or se <= 0:
                 continue
-            statistic = (mean_in - mean_out) / se
+            statistic = mean_in / se
             if statistic <= 0:
                 continue
             members = (conditions[i],) if i == j else (conditions[i], conditions[j])
-            ranked.append((float(statistic), Slice(members), mean_in - mean_out, mask))
+            ranked.append((float(statistic), Slice(members), mean_in, mask))
 
     ranked.sort(key=lambda item: item[0], reverse=True)
     chosen: list[tuple[Slice, float]] = []
@@ -221,7 +215,7 @@ def discover_excess(
     raw: list[tuple[Slice, float, float, float, int, float, float]] = []
     for where, search_lift in candidates:
         mask_confirm = where.mask(x_confirm)
-        if mask_confirm.sum() < 2 or (~mask_confirm).sum() < 2:
+        if mask_confirm.sum() < 2:
             raw.append((where, search_lift, 0.0, -1.0, int(mask_confirm.sum()), 0.0, 1.0))
             continue
         coverage = _reference_coverage(
@@ -230,14 +224,15 @@ def discover_excess(
         if coverage < config.min_reference_coverage:
             raw.append((where, search_lift, 0.0, -1.0, int(mask_confirm.sum()), coverage, 1.0))
             continue
-        inside, outside = residual_confirm[mask_confirm], residual_confirm[~mask_confirm]
-        test = ttest_ind(inside, outside, equal_var=False, alternative="greater")
-        se = np.sqrt(inside.var() / len(inside) + outside.var() / len(outside))
-        lift = float(inside.mean() - outside.mean())
-        critical = float(t.ppf(1 - config.alpha, test.df))
-        lower = float(lift - critical * se)
+        inside = residual_confirm[mask_confirm]
+        test = ttest_1samp(inside, 0.0, alternative="greater")
+        se = float(inside.std(ddof=1) / np.sqrt(len(inside)))
+        excess = float(inside.mean())
+        # Bonferroni lower bound is simultaneous over at most max_candidates findings.
+        critical = float(t.ppf(1 - config.alpha / config.max_candidates, len(inside) - 1))
+        lower = float(excess - critical * se)
         p_value = float(test.pvalue) if np.isfinite(test.pvalue) else 1.0
-        raw.append((where, search_lift, lift, lower, len(inside), coverage, p_value))
+        raw.append((where, search_lift, excess, lower, len(inside), coverage, p_value))
 
     adjusted = _holm(np.asarray([item[-1] for item in raw], dtype=float))
     return [
