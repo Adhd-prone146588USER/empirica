@@ -11,7 +11,7 @@ wheel and source distribution pass build checks.
 |---|---|
 | Python 3.11 and 3.13 | Install optional server/S3/dev dependencies, Ruff, strict mypy, full pytest suite |
 | PostgreSQL 16 | Server/platform test suite on a real PostgreSQL service container |
-| API contract | Generate OpenAPI on each Python version and compare it with `docs/api/openapi.json`; HTTP 422 descriptions are normalized so Python's version-specific reason phrase cannot create drift |
+| API contract | Generate OpenAPI on each Python version and compare parsed JSON with `docs/api/openapi.json`; numeric values are compared semantically so equivalent `365` and `365.0` encodings do not cause false drift. HTTP 422 descriptions are normalized across Python versions |
 | Web | ESLint, TypeScript, Vitest, Next.js production build, generated API declaration check |
 | Dependencies | `pip-audit` and production-dependency `npm audit` |
 | Container platform | Validate production Compose configuration; build and start the development Compose stack; wait for health checks; run Playwright against the live API and worker; execute the backup script |
