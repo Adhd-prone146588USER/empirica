@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
-from scipy.stats import ttest_ind
+from scipy.stats import t, ttest_ind
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.model_selection import StratifiedKFold
 from sklearn.neighbors import NearestNeighbors
@@ -234,7 +234,8 @@ def discover_excess(
         test = ttest_ind(inside, outside, equal_var=False, alternative="greater")
         se = np.sqrt(inside.var() / len(inside) + outside.var() / len(outside))
         lift = float(inside.mean() - outside.mean())
-        lower = float(lift - 1.96 * se)
+        critical = float(t.ppf(1 - config.alpha, test.df))
+        lower = float(lift - critical * se)
         p_value = float(test.pvalue) if np.isfinite(test.pvalue) else 1.0
         raw.append((where, search_lift, lift, lower, len(inside), coverage, p_value))
 
