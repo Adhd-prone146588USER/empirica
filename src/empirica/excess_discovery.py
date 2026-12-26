@@ -1,7 +1,7 @@
 """Reference-conditioned failure-slice discovery.
 
 This is an experimental alternative to :mod:`empirica.discovery`, not a replacement.
-Reference errors must be out-of-fold errors from the frozen predictor. The reference-risk
+Reference errors must be out-of-fold estimates from the same learner recipe, or scores from a genuinely held-out cohort evaluated by the frozen predictor. The reference-risk
 regressor is fitted only on reference rows; deployment rows are split before slice search.
 A positive result is an excess-risk association, not a causal effect.
 """
@@ -63,9 +63,7 @@ def _holm(p_values: FloatArray) -> FloatArray:
     return result
 
 
-def _reference_coverage(
-    x_reference: FloatArray, x_query: FloatArray, min_coverage: float
-) -> float:
+def _reference_coverage(x_reference: FloatArray, x_query: FloatArray) -> float:
     """Fraction of query rows within the 95th percentile reference LOO-neighbour radius."""
     scaler = StandardScaler().fit(x_reference)
     reference = scaler.transform(x_reference)
@@ -178,7 +176,8 @@ def discover_excess(
 ) -> list[ExcessFinding]:
     """Find regions whose deployment error exceeds their estimated historical risk.
 
-    `error_reference_oof` must contain out-of-fold errors from the frozen predictor.
+    `error_reference_oof` must contain out-of-fold errors from the same learner recipe, or
+    errors from a genuinely held-out reference cohort scored by the frozen predictor.
     Search and confirmation deployment partitions must be disjoint and fixed before this call.
     The reference model is never fitted on deployment labels. Candidates with inadequate
     reference support are returned as unconfirmed with p=1 rather than extrapolated.
@@ -224,7 +223,7 @@ def discover_excess(
             raw.append((where, search_lift, 0.0, -1.0, int(mask_confirm.sum()), 0.0, 1.0))
             continue
         coverage = _reference_coverage(
-            x_reference, x_confirm[mask_confirm], config.min_reference_coverage
+            x_reference, x_confirm[mask_confirm]
         )
         if coverage < config.min_reference_coverage:
             raw.append((where, search_lift, 0.0, -1.0, int(mask_confirm.sum()), coverage, 1.0))
