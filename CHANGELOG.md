@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0-rc.2 (release candidate, not yet used in production)
+
+- Added the Apache License 2.0 and declared it in package metadata.
+- Fixed a strict NumPy typing error exposed by the current mypy release.
+- Corrected the PostgreSQL service health-check configuration in GitHub Actions.
+- Release-candidate CI is being rerun on Python 3.11 and 3.13, the web application, security audit,
+  and the full container/browser journey. See [release verification](docs/VERIFICATION.md).
+
 ## 1.0.0-rc.1 (release candidate, not yet used in production)
 
 ### Engine
