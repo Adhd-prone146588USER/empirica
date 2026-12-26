@@ -31,7 +31,7 @@ jobs:
       - name: Run fresh-seed discovery development study
         run: |
           mkdir -p artifacts
-          empirica discovery --seeds 1400-1404 --no-fault-seeds 1500-1519 --output artifacts/discovery-study.json --workers 2
+          empirica discovery --seeds 1400-1404 --null-seeds 1500-1519 --output artifacts/discovery-study.json --workers 2
       - name: Hash exact study artifact
         run: sha256sum artifacts/discovery-study.json | tee artifacts/discovery-study.sha256
       - uses: actions/upload-artifact@v4
