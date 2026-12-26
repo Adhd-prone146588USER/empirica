@@ -73,6 +73,20 @@ def test_uniform_deployment_excess_is_tested_against_reference_not_complement():
     assert any(f.confirmed and f.confirm_excess > 0 for f in findings)
 
 
+def test_estimator_b_abstains_when_candidate_has_too_few_reference_rows():
+    x_ref, e_ref = _data(75, 1200)
+    x_search, e_search = _data(76, 1000)
+    x_confirm, e_confirm = _data(77, 1000)
+    findings = discover_excess(
+        x_ref, e_ref, x_search, e_search, x_confirm, e_confirm,
+        ExcessConfig(
+            n_thresholds=7, min_support=0.05, max_support=0.4,
+            min_reference_count=500, min_confirm_count=20,
+        ),
+    )
+    assert not any(f.confirmed for f in findings)
+
+
 def test_rejects_invalid_error_values():
     x_ref, e_ref = _data(7, 100)
     x_search, e_search = _data(8, 100)
