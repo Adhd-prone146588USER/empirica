@@ -7,6 +7,7 @@ scoring function over this package's candidate grid. They are not the original s
 from __future__ import annotations
 
 from concurrent.futures import ProcessPoolExecutor
+import json
 from typing import Any
 
 import numpy as np
@@ -20,6 +21,7 @@ from empirica.benchmark.generator import SCENARIOS, Scenario, make_case
 from empirica.discovery import discover
 from empirica.excess_discovery import ExcessConfig, discover_excess
 from empirica.learner import LearnerConfig, errors, fit
+from empirica.ledger import code_version
 from empirica.legacy_discovery import discover_error_slices
 from empirica.types import Condition, FloatArray, Slice
 
@@ -203,7 +205,15 @@ def run_discovery_study(seeds: tuple[int, ...], workers: int = 2) -> dict[str, A
                 float(lift_gap.mean()) if lift_gap.notna().any() else None
             ),
         }
-    return {"seeds": list(seeds), "methods": out, "null_runs": 60, "null": _null_alarms()}
+    return {
+        "protocol": "benchmarks/DISCOVERY_PROTOCOL.md",
+        "code_version": code_version(),
+        "seeds": list(seeds),
+        "methods": out,
+        "null_runs": 60,
+        "null": _null_alarms(),
+        "cases": json.loads(frame.to_json(orient="records")),
+    }
 
 
 def _null_alarms(runs: int = 60) -> dict[str, float]:
