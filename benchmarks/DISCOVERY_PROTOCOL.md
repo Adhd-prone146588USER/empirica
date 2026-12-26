@@ -43,15 +43,17 @@ The null diagnostic runs 60 independent homogeneous-error datasets, each with se
 
 ## Bounded development run
 
-The three-estimator development run uses seeds **1300–1302** across all eligible generated fault scenarios, with two workers, plus the fixed 60-run homogeneous null diagnostic:
+The next bounded development run uses fresh seeds **1400–1404** across all eligible generated fault scenarios. It also runs a separate generated no-fault track on seeds **1500–1519**. The command runs 60 replicates each of three synthetic negative controls: homogeneous error, an unchanged but historically difficult subgroup, and covariate shift with an unchanged conditional error function.
 
 ```bash
-empirica discovery --seeds 1300-1302 --output artifacts/discovery-study.json --workers 2
+empirica discovery --seeds 1400-1404 --no-fault-seeds 1500-1519 --output artifacts/discovery-study.json --workers 2
 ```
 
-Scenarios marked as withheld, `none`, and `deploy_label_error` are excluded from the recovery average. `deploy_label_error` is excluded because the final evaluator labels are clean, making the method's observed deployment label errors incomparable to final-test error.
+Scenarios marked as withheld, `none`, and `deploy_label_error` are excluded from the fault-recovery average. The `none` scenario is evaluated separately and contributes only a per-method false-alarm rate; its arbitrary generated slice is not treated as planted ground truth. `deploy_label_error` is excluded because the final evaluator labels are clean, making the method's observed deployment label errors incomparable to final-test error.
 
-The JSON artifact records the package-source `code_version`, protocol path, aggregate summaries, null-diagnostic rates and per-case records. Preserve the artifact with the exact workflow run when reporting or comparing results.
+The three synthetic controls isolate different failure modes. The homogeneous control has constant error probability. The historically-hard control has elevated error above a fixed feature threshold in reference, search and confirmation cohorts without any deployment change. The covariate-shift control shifts one feature's marginal distribution between reference and deployment while keeping the conditional error function fixed. All use disjoint reference, search and confirmation rows. Each control reports its own alarm rate; none is folded into IoU recovery.
+
+The JSON artifact records the package-source `code_version`, protocol path, aggregate summaries, generated no-fault rates, all three control alarm rates and per-case fault records. Preserve the artifact with the exact workflow run when reporting or comparing results. Previous development runs (1300–1302) remain historical and are not overwritten.
 
 
 ## Full A/B/C development comparison (CI run 51945574524)
