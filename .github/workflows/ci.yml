@@ -35,7 +35,45 @@ jobs:
         env:
           EMPIRICA_TEST_DATABASE_URL: postgresql+psycopg://postgres:test@localhost/postgres
       - name: The API description is up to date
-        run: empirica-server openapi /tmp/openapi.json && diff /tmp/openapi.json docs/api/openapi.json
+        run: |
+          empirica-server openapi /tmp/openapi.json
+          python - <<'PY'
+          import json
+          from decimal import Decimal
+          from pathlib import Path
+
+          def load(path: str):
+              return json.loads(Path(path).read_text(), parse_int=Decimal, parse_float=Decimal)
+
+          actual = load("/tmp/openapi.json")
+          expected = load("docs/api/openapi.json")
+
+          def first_difference(left, right, path="$"):
+              if isinstance(left, dict) and isinstance(right, dict):
+                  if left.keys() != right.keys():
+                      return f"{path}: keys differ (generated={sorted(left)}, checked-in={sorted(right)})"
+                  for key in left:
+                      difference = first_difference(left[key], right[key], f"{path}.{key}")
+                      if difference:
+                          return difference
+                  return None
+              if isinstance(left, list) and isinstance(right, list):
+                  if len(left) != len(right):
+                      return f"{path}: list lengths differ (generated={len(left)}, checked-in={len(right)})"
+                  for index, (a, b) in enumerate(zip(left, right)):
+                      difference = first_difference(a, b, f"{path}[{index}]")
+                      if difference:
+                          return difference
+                  return None
+              if type(left) is not type(right) or left != right:
+                  return f"{path}: generated={left!r}, checked-in={right!r}"
+              return None
+
+          difference = first_difference(actual, expected)
+          if difference:
+              raise SystemExit(f"OpenAPI contract differs: {difference}")
+          print("OpenAPI contract matches (JSON numeric representation normalized).")
+          PY
 
   web:
     runs-on: ubuntu-latest
