@@ -3,7 +3,7 @@
  "info": {
   "title": "EMPIRICA",
   "description": "Find out why a model fails, by experiment.",
-  "version": "1.0.0rc1"
+  "version": "1.0.0rc2"
  },
  "paths": {
   "/healthz": {
@@ -5608,22 +5608,22 @@
      },
      "horizon": {
       "type": "integer",
-      "maximum": 365.0,
-      "minimum": 1.0,
+      "maximum": 365,
+      "minimum": 1,
       "title": "Horizon",
       "default": 7
      },
      "season": {
       "type": "integer",
-      "maximum": 366.0,
-      "minimum": 1.0,
+      "maximum": 366,
+      "minimum": 1,
       "title": "Season",
       "default": 7
      },
      "folds": {
       "type": "integer",
-      "maximum": 50.0,
-      "minimum": 2.0,
+      "maximum": 50,
+      "minimum": 2,
       "title": "Folds",
       "default": 6
      }
@@ -6565,36 +6565,36 @@
     "properties": {
      "psi_threshold": {
       "type": "number",
-      "maximum": 10.0,
-      "exclusiveMinimum": 0.0,
+      "maximum": 10,
+      "exclusiveMinimum": 0,
       "title": "Psi Threshold",
       "default": 0.2
      },
      "false_discovery_rate": {
       "type": "number",
       "maximum": 0.5,
-      "exclusiveMinimum": 0.0,
+      "exclusiveMinimum": 0,
       "title": "False Discovery Rate",
       "default": 0.01
      },
      "error_increase": {
       "type": "number",
-      "maximum": 1.0,
-      "minimum": 0.0,
+      "maximum": 1,
+      "minimum": 0,
       "title": "Error Increase",
       "default": 0.03
      },
      "alpha": {
       "type": "number",
       "maximum": 0.5,
-      "exclusiveMinimum": 0.0,
+      "exclusiveMinimum": 0,
       "title": "Alpha",
       "default": 0.01
      },
      "missing_increase": {
       "type": "number",
-      "maximum": 1.0,
-      "exclusiveMinimum": 0.0,
+      "maximum": 1,
+      "exclusiveMinimum": 0,
       "title": "Missing Increase",
       "default": 0.05
      }
@@ -6982,17 +6982,17 @@
     "properties": {
      "slice_index": {
       "type": "integer",
-      "maximum": 20.0,
-      "minimum": 0.0,
+      "maximum": 20,
+      "minimum": 0,
       "title": "Slice Index",
       "default": 0
      },
      "budget": {
       "type": "number",
-      "maximum": 100.0,
-      "minimum": 1.0,
+      "maximum": 100,
+      "minimum": 1,
       "title": "Budget",
-      "default": 20.0
+      "default": 20
      },
      "unavailable": {
       "items": {
@@ -7015,8 +7015,8 @@
      },
      "seed": {
       "type": "integer",
-      "maximum": 1000000.0,
-      "minimum": 0.0,
+      "maximum": 1000000,
+      "minimum": 0,
       "title": "Seed",
       "default": 0
      }

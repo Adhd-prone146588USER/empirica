@@ -67,7 +67,15 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "openapi":
         from empirica_server.app import create_app
 
-        args.output.write_text(json.dumps(create_app(settings).openapi(), indent=1) + "\n")
+        document = create_app(settings).openapi()
+        # Python 3.13 changed HTTPStatus.UNPROCESSABLE_ENTITY's reason phrase.
+        # Keep the checked-in API contract identical across supported Python versions.
+        for path in document.get("paths", {}).values():
+            for operation in path.values():
+                response = operation.get("responses", {}).get("422")
+                if response is not None:
+                    response["description"] = "Unprocessable Entity"
+        args.output.write_text(json.dumps(document, indent=1) + "\n")
     else:
         import uvicorn
 
