@@ -5,6 +5,7 @@ from empirica.excess_discovery import ExcessConfig, discover_excess
 from empirica.reference_estimators import (
     CoarsenedConfig,
     MatchedConfig,
+    _coarse_cell_coverage,
     _density_ratio_weights,
     discover_coarsened_reference,
     discover_matched_reference,
@@ -227,3 +228,13 @@ def test_matched_and_coarsened_estimators_require_disjoint_reference_sized_cohor
         discover_matched_reference(x_ref, e_ref, x_search, e_search, x_confirm, e_confirm)
     with pytest.raises(ValueError, match="at least 40"):
         discover_coarsened_reference(x_ref, e_ref, x_search, e_search, x_confirm, e_confirm)
+
+
+def test_coarsened_estimator_abstains_when_candidate_extrapolates_beyond_reference_range():
+    x_reference, _ = _data(227, 1000)
+    x_query = x_reference[:100].copy()
+    x_query[:, 0] += 100.0
+    from empirica.types import Condition, Slice
+
+    candidate = Slice((Condition(0, ">", 0.5),))
+    assert _coarse_cell_coverage(x_reference, x_query, candidate) == 0.0
