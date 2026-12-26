@@ -117,9 +117,9 @@ def _heuristic_baselines(
 ) -> dict[str, Found]:
     """Select heuristic candidates on search rows only; confirm each once on held-out rows."""
     candidates = {
-        METHODS[2]: v01_scanner(x_search, err_search),
-        METHODS[3]: error_tree(x_search, err_search),
-        METHODS[4]: sliceline_score(x_search, err_search),
+        METHODS[4]: v01_scanner(x_search, err_search),
+        METHODS[5]: error_tree(x_search, err_search),
+        METHODS[6]: sliceline_score(x_search, err_search),
     }
     return {
         name: _confirm_candidate(candidate, x_confirm, err_confirm)
