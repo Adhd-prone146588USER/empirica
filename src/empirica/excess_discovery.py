@@ -1,8 +1,10 @@
 """Reference-conditioned failure-slice discovery.
 
 This is an experimental alternative to :mod:`empirica.discovery`, not a replacement.
-Reference errors must be out-of-fold estimates from the same learner recipe, or scores from a genuinely held-out cohort evaluated by the frozen predictor. The reference-risk
-regressor is fitted only on reference rows; deployment rows are split before slice search.
+Reference errors must be out-of-fold estimates from the same learner recipe, or
+scores from a genuinely held-out cohort evaluated by the frozen predictor. The
+reference-risk regressor is fitted only on reference rows; deployment rows are
+split before slice search.
 A positive result is an excess-risk association, not a causal effect.
 """
 from __future__ import annotations
