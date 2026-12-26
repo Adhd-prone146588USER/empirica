@@ -74,6 +74,26 @@ def test_rejects_invalid_error_values():
         discover_excess(x_ref, e_ref, x_search, e_search, x_confirm, e_confirm)
 
 
+def test_rejects_fractional_error_values():
+    x_ref, e_ref = _data(70, 100)
+    x_search, e_search = _data(71, 100)
+    x_confirm, e_confirm = _data(72, 100)
+    e_ref[0] = 0.5
+    with pytest.raises(ValueError, match="binary"):
+        discover_excess(x_ref, e_ref, x_search, e_search, x_confirm, e_confirm)
+
+
+def test_rejects_invalid_candidate_overlap():
+    x_ref, e_ref = _data(73, 100)
+    x_search, e_search = _data(74, 100)
+    x_confirm, e_confirm = _data(75, 100)
+    with pytest.raises(ValueError, match="overlap"):
+        discover_excess(
+            x_ref, e_ref, x_search, e_search, x_confirm, e_confirm,
+            ExcessConfig(max_overlap=1.1),
+        )
+
+
 def test_rejects_mismatched_feature_schema():
     x_ref, e_ref = _data(10, 100)
     x_search, e_search = _data(11, 100)
