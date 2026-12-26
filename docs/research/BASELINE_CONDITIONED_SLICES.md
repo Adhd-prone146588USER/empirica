@@ -1,6 +1,6 @@
 # Research proposal: baseline-conditioned failure slices
 
-**Status:** proposal only; no implementation or result is claimed.
+**Status:** experimental Estimator B prototype implemented; the bounded development benchmark reported a negative result. No confirmatory or production claim is made.
 **Baseline:** EMPIRICA 1.0.0-rc.2, immutable.
 **Branch:** `research/baseline-conditioned-slices`
 
@@ -23,10 +23,18 @@ For a candidate region S, estimate:
     excess(S) = P(error=1 | X in S, deployment)
                 - P(error=1 | X in S, reference)
 
-The reference error must be estimated out-of-fold on historical/reference rows, using predictions
-from models that did not train on the row being scored. Deployment error uses the frozen model
-whose failures are being investigated. A candidate is not interesting merely because its absolute
-deployment error is high; it must have credible positive excess over its own reference.
+The reference error may be estimated in either of two ways:
+
+- **Held-out historical cohort (preferred for the frozen-model estimand):** fit the predictor on a
+  historical fit cohort, then score a disjoint historical reference cohort and deployment rows
+  with that exact same frozen predictor.
+- **Out-of-fold (OOF) reference errors:** score each historical row using a model that did not train
+  on it. This estimates the risk of the learner training procedure, not the in-sample error of one
+  final model fitted on every historical row.
+
+The bounded development benchmark uses the held-out-cohort design. A candidate is not interesting
+merely because its absolute deployment error is high; it must have credible positive excess over
+its own reference.
 
 This is an observational contrast, not a causal effect. Report it as excess risk, never as proof
 that deployment caused the failure.
@@ -34,8 +42,9 @@ that deployment caused the failure.
 ## 3. Data protocol and leakage controls
 
 1. Freeze the predictor and the reference cohort before examining deployment outcomes.
-2. Generate out-of-fold reference predictions with grouped or stratified folds appropriate to the
-   dataset. Persist fold assignments, model/config hashes and row identifiers.
+2. Prefer a disjoint historical reference cohort scored by the frozen predictor. If OOF estimates
+   are used instead, record that the estimand is learner-procedure risk; persist fold assignments,
+   model/config hashes and row identifiers.
 3. Split deployment rows into discovery-search and independent confirmation partitions before
    searching any slice.
 4. Fit any reference-risk calibration or matching model using reference data only. Do not tune it
@@ -115,19 +124,29 @@ No new method replaces the existing default unless all are met on a newly prereg
 These are research gates, not established properties. They must be finalized before new test data
 is generated, not adjusted after seeing outcomes.
 
-## 8. Implementation sequence
+## 8. Implementation and remaining sequence
 
-1. Add a separate module and data structure for reference-conditioned discovery; do not change
-   `discover()` or current benchmark defaults.
-2. Add unit tests for leakage, fold isolation, weighting, effective sample size, support checks,
-   interval behavior and deterministic seeds.
-3. Add synthetic tests where absolute error is high but excess error is zero, and vice versa.
-4. Add a benchmark track using existing development populations only.
-5. Compare A/B/C and select (or reject) a method on development data.
-6. Freeze a new protocol, code hash, seeds and analysis plan.
-7. Collect new Adult and independently authored test cases. Do not reuse the existing Adult test
-   results as confirmatory evidence.
-8. Update the technical report with the complete comparison, including failure analysis.
+**Completed in this prototype branch:**
+
+1. Added an isolated Estimator B module; the existing `discover()` engine and defaults remain
+   unchanged.
+2. Added tests for historically hard controls, newly elevated excess error, uniform deployment
+   worsening, binary-input validation, schema checks, deterministic OOF scoring, and search-only
+   candidate selection with independent confirmation.
+3. Added a bounded benchmark with a held-out historical cohort scored by the same frozen predictor,
+   deployment search/confirmation separation, sealed final evaluation and raw per-case output.
+4. Added CI execution and artifact retention for the development study.
+
+**Still required before the proposal is complete:**
+
+5. Implement Estimators A and C as separate, tested alternatives; neither exists in this branch.
+6. Address uncertainty from fitting the reference-risk model, improve support/overlap diagnostics,
+   and investigate the elevated null-alarm rate observed for Estimator B.
+7. Develop and select alternatives only on new development seeds. Do not tune against the reported
+   seeds and later relabel them as confirmatory.
+8. Freeze a separate confirmatory protocol and collect new real-data and independently authored
+   cases. An independent scientific review is still required.
+9. Publish the complete A/B/C comparison and all negative results before considering a default.
 
 ## 9. Interpretation boundary
 
@@ -137,17 +156,49 @@ mechanism diagnosis, causal identification, natural-failure performance, or prod
 Those require separate evidence and independently documented real failures.
 
 
-## 10. Prototype implementation status (2026-12-26)
+## 10. Prototype implementation and exploratory result status (2026-12-26)
 
-A first isolated prototype now exists in `src/empirica/excess_discovery.py`. It:
+A first isolated implementation of **Estimator B only** exists in
+`src/empirica/excess_discovery.py`. It:
 
-- accepts out-of-fold reference errors (or errors from a genuinely held-out historical cohort);
+- accepts binary OOF reference errors or errors from a genuinely held-out historical cohort;
 - fits the reference-risk regressor on reference rows only;
 - searches one- and two-condition regions on a deployment search split;
-- confirms selected candidates on a disjoint deployment confirmation split;
-- applies Holm adjustment to the confirmation family; and
-- abstains when the candidate lacks nearest-neighbour support in the reference cohort.
+- confirms selected candidates on disjoint deployment confirmation rows;
+- applies Holm adjustment to the confirmation family and uses a Bonferroni simultaneous lower
+  bound; and
+- abstains when a candidate fails the nearest-neighbour reference-coverage heuristic.
 
-A helper produces deterministic stratified out-of-fold errors for the same learner recipe. This estimates the training procedure's reference risk, not the in-sample error of the final fitted model. The benchmark comparison in `src/empirica/benchmark/discovery_study.py` includes the prototype as a separate method, with a no-fault alarm calculation.
+The nearest-neighbour coverage check is not a formal support/overlap guarantee. The confirmation
+t-test conditions on the fitted reference-risk model and does not propagate uncertainty from
+estimating that model. A helper still provides deterministic stratified OOF errors, but the
+benchmark uses a held-out historical cohort scored by the same frozen predictor as deployment.
 
-**This is an implementation milestone, not a validated result.** The unit tests and CI must pass, then the discovery study must be run on development seeds. No test-set claim is made here. The exact frozen-model estimand is preferable when a genuinely held-out historical cohort is available.
+The discovery benchmark now compares the native v0.2 split-search method, Estimator B, and three
+heuristic baselines. Candidate selection for each heuristic is restricted to the search partition;
+each selected candidate is confirmed on untouched deployment rows. The heuristic baselines are
+repository reimplementations, not exact reproductions of the original external systems. The
+existing EMPIRICA discovery engine is not modified.
+
+**Observed development result:** CI run
+[51941817750](https://github.com/Adhd-prone146588USER/empirica/actions/runs/51941817750), commit
+`6a1cff5e650cf1400e44e244f7fc2666f035d03e`, evaluated 36 generated cases across seeds 1200–1202.
+Estimator B confirmed a candidate in 24/36 cases (66.7%), recovered IoU > 0.5 in 10/36 (27.8%),
+and had mean IoU 0.296 with misses counted as zero. The v0.2 split-search method recovered IoU > 0.5
+in 36/36 cases (100%) with mean IoU 0.875. In 60 homogeneous-error null datasets, B alarmed in
+11/60 (18.3%) versus 2/60 (3.3%) for v0.2.
+
+This is a **negative exploratory result**: the current Estimator B implementation fails the
+preliminary recovery and null-alarm gates. It must not replace the existing discovery method and
+must not be presented as an improvement. Full method metrics, scenario-level observations,
+limitations and the artifact digest are recorded in `benchmarks/DISCOVERY_PROTOCOL.md`.
+
+The same CI run passed Python 3.11 and 3.13 tests (250 tests per version), PostgreSQL platform tests
+(62 per version), Ruff, mypy, OpenAPI contract checks, web tests/build/type checks, security audits,
+Docker Compose startup, Playwright end-to-end tests and backup. The development-study artifact
+`discovery-study-development-seeds-1200-1202` is attached to that workflow run.
+
+**Remaining research scope:** Estimators A and C are not implemented; reference-model uncertainty
+and formal support guarantees remain unresolved; the study uses only three development seeds and
+generated populations. A separate locked confirmatory evaluation and independent review are
+required. No production-readiness or real-world reliability claim is made.
