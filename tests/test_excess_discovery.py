@@ -2,6 +2,13 @@ import numpy as np
 import pytest
 
 from empirica.excess_discovery import ExcessConfig, discover_excess
+from empirica.reference_estimators import (
+    CoarsenedConfig,
+    MatchedConfig,
+    _density_ratio_weights,
+    discover_coarsened_reference,
+    discover_matched_reference,
+)
 
 
 def _data(seed=17, n=5000):
@@ -124,3 +131,99 @@ def test_out_of_fold_reference_errors_reject_rare_class():
     y = np.array([0] * 18 + [1] * 2)
     with pytest.raises(ValueError, match="each binary class"):
         out_of_fold_reference_errors(LogisticConfig(), x, y, n_splits=5)
+
+
+def test_matched_estimator_density_ratio_weights_follow_covariate_shift():
+    rng = np.random.default_rng(201)
+    x_reference = rng.normal(size=(3000, 3))
+    x_search = rng.normal(size=(3000, 3))
+    x_search[:, 0] += 0.6
+
+    weights = _density_ratio_weights(x_reference, x_search, max_weight=10.0)
+
+    assert np.isclose(weights.mean(), 1.0)
+    assert weights.max() <= 10.0
+    assert np.corrcoef(weights, x_reference[:, 0])[0, 1] > 0.2
+
+
+def test_matched_estimator_detects_new_excess_in_supported_region():
+    x_ref, e_ref = _data(204)
+    x_search, e_search = _data(205)
+    x_confirm, e_confirm = _data(206)
+    rng_search = np.random.default_rng(207)
+    rng_confirm = np.random.default_rng(208)
+    e_search = np.maximum(
+        e_search, (rng_search.random(len(e_search)) < 0.55 * (x_search[:, 1] > 1.0))
+    ).astype(float)
+    e_confirm = np.maximum(
+        e_confirm, (rng_confirm.random(len(e_confirm)) < 0.55 * (x_confirm[:, 1] > 1.0))
+    ).astype(float)
+
+    findings = discover_matched_reference(
+        x_ref, e_ref, x_search, e_search, x_confirm, e_confirm,
+        MatchedConfig(
+            n_thresholds=7, min_support=0.05, max_support=0.4,
+            min_reference_ess=10, min_reference_coverage=0.8,
+        ),
+    )
+
+    assert any(f.confirmed and f.confirm_excess > 0 for f in findings)
+
+
+def test_matched_estimator_does_not_flag_historically_hard_subgroup():
+    x_ref, e_ref = _data(211)
+    x_search, e_search = _data(212)
+    x_confirm, e_confirm = _data(213)
+
+    findings = discover_matched_reference(
+        x_ref, e_ref, x_search, e_search, x_confirm, e_confirm,
+        MatchedConfig(n_thresholds=7, min_support=0.05, max_support=0.4,
+                      min_reference_ess=10, min_reference_coverage=0.8),
+    )
+
+    assert not any(f.confirmed for f in findings)
+
+
+def test_coarsened_estimator_detects_new_excess_in_supported_cell():
+    x_ref, e_ref = _data(214)
+    x_search, e_search = _data(215)
+    x_confirm, e_confirm = _data(216)
+    rng_search = np.random.default_rng(217)
+    rng_confirm = np.random.default_rng(218)
+    e_search = np.maximum(
+        e_search, (rng_search.random(len(e_search)) < 0.55 * (x_search[:, 1] > 1.0))
+    ).astype(float)
+    e_confirm = np.maximum(
+        e_confirm, (rng_confirm.random(len(e_confirm)) < 0.55 * (x_confirm[:, 1] > 1.0))
+    ).astype(float)
+
+    findings = discover_coarsened_reference(
+        x_ref, e_ref, x_search, e_search, x_confirm, e_confirm,
+        CoarsenedConfig(n_bins=4, min_cell_count=20, min_support=0.05, max_support=0.4),
+    )
+
+    assert any(f.confirmed and f.confirm_excess > 0 for f in findings)
+
+
+def test_coarsened_estimator_does_not_flag_historically_hard_subgroup():
+    x_ref, e_ref = _data(221)
+    x_search, e_search = _data(222)
+    x_confirm, e_confirm = _data(223)
+
+    findings = discover_coarsened_reference(
+        x_ref, e_ref, x_search, e_search, x_confirm, e_confirm,
+        CoarsenedConfig(n_bins=4, min_cell_count=20, min_support=0.05, max_support=0.4),
+    )
+
+    assert not any(f.confirmed for f in findings)
+
+
+def test_matched_and_coarsened_estimators_require_disjoint_reference_sized_cohorts():
+    x_ref, e_ref = _data(224, 30)
+    x_search, e_search = _data(225, 100)
+    x_confirm, e_confirm = _data(226, 100)
+
+    with pytest.raises(ValueError, match="at least 40"):
+        discover_matched_reference(x_ref, e_ref, x_search, e_search, x_confirm, e_confirm)
+    with pytest.raises(ValueError, match="at least 40"):
+        discover_coarsened_reference(x_ref, e_ref, x_search, e_search, x_confirm, e_confirm)
