@@ -33,6 +33,8 @@ class ExcessConfig:
     max_overlap: float = 0.5
     alpha: float = 0.05
     min_reference_coverage: float = 0.90
+    min_reference_count: int = 20
+    min_confirm_count: int = 20
     max_features: int = 60
     random_state: int = 0
 
@@ -208,6 +210,8 @@ def discover_excess(
         raise ValueError("support bounds must satisfy 0 < min < max < 1")
     if config.max_candidates < 1 or config.n_thresholds < 2 or config.max_features < 1:
         raise ValueError("candidate, threshold and feature limits must be positive")
+    if config.min_reference_count < 2 or config.min_confirm_count < 2:
+        raise ValueError("minimum reference and confirmation counts must be at least 2")
 
     # Fit the historical risk model on one partition and reserve the other for an
     # independent residual baseline used only at confirmation time.
@@ -238,10 +242,16 @@ def discover_excess(
     raw: list[tuple[Slice, float, float, float, int, float, float]] = []
     for where, search_lift in candidates:
         mask_confirm = where.mask(x_confirm)
+        mask_reference_fit = where.mask(x_reference[fit_rows])
         mask_reference_validation = where.mask(x_reference[validation_rows])
         n_confirm = int(mask_confirm.sum())
+        n_reference_fit = int(mask_reference_fit.sum())
         n_reference_validation = int(mask_reference_validation.sum())
-        if n_confirm < 2 or n_reference_validation < 2:
+        if (
+            n_confirm < config.min_confirm_count
+            or n_reference_fit < config.min_reference_count
+            or n_reference_validation < config.min_reference_count
+        ):
             raw.append((where, search_lift, 0.0, -1.0, n_confirm, 0.0, 1.0))
             continue
         coverage = _reference_coverage(x_reference, x_confirm[mask_confirm])
