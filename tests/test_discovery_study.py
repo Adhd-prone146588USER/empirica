@@ -113,3 +113,15 @@ def test_covariate_shift_control_changes_x_distribution_not_conditional_risk():
             e_deploy[x_deploy[:, 0] <= 1.0].mean()
         )
         assert abs(ref - deploy) < 0.03
+
+
+
+def test_discovery_cli_accepts_separate_no_fault_seed_range():
+    from empirica.cli import build_parser
+
+    args = build_parser().parse_args([
+        "discovery", "--seeds", "1400-1404", "--no-fault-seeds", "1500-1519",
+        "--output", "artifacts/discovery-study.json",
+    ])
+    assert args.seeds == tuple(range(1400, 1405))
+    assert args.no_fault_seeds == tuple(range(1500, 1520))
