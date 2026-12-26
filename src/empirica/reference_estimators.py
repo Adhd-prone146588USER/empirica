@@ -373,6 +373,19 @@ def _coarsened_candidates(
     return ranked
 
 
+def _coarse_cell_coverage(
+    x_reference: FloatArray, x_query: FloatArray, where: Slice
+) -> float:
+    """Share of candidate rows inside the reference feature ranges for its cell dimensions."""
+    if len(x_query) == 0:
+        return 0.0
+    supported = np.ones(len(x_query), dtype=bool)
+    for feature in where.features:
+        supported &= x_query[:, feature] >= float(x_reference[:, feature].min())
+        supported &= x_query[:, feature] <= float(x_reference[:, feature].max())
+    return float(supported.mean())
+
+
 def discover_coarsened_reference(
     x_reference: FloatArray,
     error_reference: FloatArray,
@@ -410,8 +423,14 @@ def discover_coarsened_reference(
         deploy_values = error_confirm[mask_confirm]
         reference_values = confirm_errors[mask_ref_confirm]
         n_deploy, n_reference = len(deploy_values), len(reference_values)
-        coverage = 1.0 if n_reference >= config.min_cell_count else 0.0
-        if n_deploy < 10 or n_reference < config.min_cell_count:
+        coverage = _coarse_cell_coverage(
+            x_reference, x_confirm[mask_confirm], where
+        )
+        if (
+            n_deploy < 10
+            or n_reference < config.min_cell_count
+            or coverage < config.min_reference_coverage
+        ):
             raw.append((where, search_excess, 0.0, n_deploy, coverage, -1.0, 1.0))
             continue
         test = ttest_ind(deploy_values, reference_values, equal_var=False, alternative="greater")
