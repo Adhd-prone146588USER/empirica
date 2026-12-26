@@ -407,7 +407,9 @@ def discover_coarsened_reference(
     realization chosen during search as the confirmation baseline.
     """
     config = config or CoarsenedConfig()
-    _validate(x_reference, error_reference, x_search, error_search, x_confirm, error_confirm, config)
+    _validate(
+        x_reference, error_reference, x_search, error_search, x_confirm, error_confirm, config
+    )
     if config.n_bins < 2 or config.min_cell_count < 5:
         raise ValueError("n_bins must be >= 2 and minimum cell count must be >= 5")
     fit_rows, confirm_rows = _split_reference(len(x_reference), config.random_state)
