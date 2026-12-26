@@ -2,13 +2,15 @@
 
 ## What was and was not verified
 
-| Setup | Checked in the release environment |
+| Setup | Verification |
 |---|---|
-| API, worker and web run directly, SQLite | Yes: complete browser journey |
-| API and worker on PostgreSQL 16 | Yes: the platform test suite, and backup and restore |
-| S3 storage | Only against the `moto` emulator |
-| Docker images and Compose files | **Not built with the real base images.** The registry was not reachable. CI builds and starts them; check that job before relying on them |
-| `deploy/production.yml` (HTTPS through Caddy) | **Not deployed.** Configuration parsing only |
+| API, worker and web run directly, SQLite | Complete browser journey passed in the release verification run |
+| API and worker on PostgreSQL 16 | Platform test suite passed on PostgreSQL 16; backup and restore were exercised |
+| S3 storage | Tested against the `moto` emulator only; no external S3 account was used |
+| Docker images and Compose stack | CI builds the real images, starts the stack, waits for health checks, runs the browser journey and executes the backup script |
+| Production Compose overlay | Configuration validation passes; the production overlay has not been deployed |
+| Caddy, DNS and public HTTPS | Not deployed or certificate-tested on a real domain |
+| Public production service | Not deployed; a real Linux host, domain and operator-managed secrets are required |
 
 ## Development
 
