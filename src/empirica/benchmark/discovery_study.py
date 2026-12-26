@@ -16,12 +16,13 @@ from threadpoolctl import threadpool_limits
 
 from empirica.benchmark.generator import SCENARIOS, Scenario, make_case
 from empirica.discovery import discover
+from empirica.excess_discovery import ExcessConfig, discover_excess, out_of_fold_reference_errors
 from empirica.learner import LearnerConfig, errors, fit
 from empirica.legacy_discovery import discover_error_slices
 from empirica.types import Condition, FloatArray, Slice
 
 Found = tuple[Slice, float] | None
-METHODS = ("v0.2 split search", "v0.1 scanner", "error tree", "SliceLine score")
+METHODS = ("v0.2 split search", "reference-conditioned", "v0.1 scanner", "error tree", "SliceLine score")
 
 
 def v01_scanner(x: FloatArray, err: FloatArray) -> Found:
@@ -86,8 +87,16 @@ def _case(args: tuple[Scenario, int]) -> list[dict[str, Any]]:
         e1, e2 = errors(model, *env.search), errors(model, d.x_deploy, d.y_deploy)
         x, e = np.vstack([env.search[0], d.x_deploy]), np.concatenate([e1, e2])
         first = next((f for f in discover(env.search[0], e1, d.x_deploy, e2) if f.confirmed), None)
+        reference_errors = out_of_fold_reference_errors(
+            LearnerConfig(), d.x_train, d.y_train, n_splits=5, random_state=seed
+        )
+        excess = next((f for f in discover_excess(
+            d.x_train, reference_errors, env.search[0], e1, d.x_deploy, e2,
+            ExcessConfig(random_state=seed),
+        ) if f.confirmed), None)
         found = dict(zip(METHODS, (
             (first.where, first.confirm_lift) if first else None,
+            (excess.where, excess.confirm_excess) if excess else None,
             v01_scanner(x, e), error_tree(x, e), sliceline_score(x, e)), strict=True))
         final_err = errors(model, truth.x_final, truth.y_final)
         true = truth.where.mask(truth.x_final)
