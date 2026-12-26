@@ -12,9 +12,9 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.stats import ttest_ind
 from sklearn.ensemble import HistGradientBoostingRegressor
+from sklearn.model_selection import StratifiedKFold
 from sklearn.neighbors import NearestNeighbors
 from sklearn.preprocessing import StandardScaler
-from sklearn.model_selection import StratifiedKFold
 
 from empirica.learner import Learner, errors, fit
 from empirica.types import Condition, FloatArray, IntArray, Slice
