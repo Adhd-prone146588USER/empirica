@@ -248,7 +248,11 @@ def run_discovery_study(
         "methods": out,
         "no_fault_seeds": list(no_fault_seeds),
         "no_fault_generated": _no_fault_alarm_summary(no_fault_frame),
-        "no_fault_cases": json.loads(\n            no_fault_frame[["scenario", "seed", "method", "found"]].to_json(orient="records")\n        ),
+        "no_fault_cases": json.loads(
+            no_fault_frame[["scenario", "seed", "method", "found"]].to_json(
+                orient="records"
+            )
+        ),
         "null_runs": 60,
         "null": _null_alarms(),
         "historically_hard_null_runs": 60,
