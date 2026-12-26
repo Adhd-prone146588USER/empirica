@@ -112,7 +112,7 @@ def _discovery(a: argparse.Namespace) -> None:
     from empirica.benchmark.discovery_study import run_discovery_study
 
     a.output.parent.mkdir(parents=True, exist_ok=True)
-    result = run_discovery_study(a.seeds, a.workers)
+    result = run_discovery_study(a.seeds, a.workers, a.null_seeds)
     a.output.write_text(json.dumps(result, indent=1))
     print(json.dumps(result, indent=1))
 
@@ -151,6 +151,9 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--seeds", type=_seeds, required=True)
         p.add_argument("--output", type=Path, required=True)
         p.add_argument("--workers", type=int, default=os.cpu_count())
+        if name == "discovery":
+            p.add_argument("--null-seeds", type=_seeds, default=None,
+                           help="independent homogeneous-error seeds, e.g. 1500-1519")
         p.set_defaults(run=run)
     return parser
 
