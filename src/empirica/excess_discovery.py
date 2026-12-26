@@ -214,29 +214,29 @@ def discover_excess(
     candidates = _candidate_slices(x_search, residual_search, config)
     if not candidates:
         return []
-    raw: list[tuple[Slice, float, float, int, float, float]] = []
+    raw: list[tuple[Slice, float, float, float, int, float, float]] = []
     for where, search_lift in candidates:
         mask_search = where.mask(x_search)
         mask_confirm = where.mask(x_confirm)
         coverage = _reference_coverage(x_reference, x_confirm[mask_confirm], config.min_reference_coverage)
         if mask_confirm.sum() < 2 or (~mask_confirm).sum() < 2 or coverage < config.min_reference_coverage:
-            raw.append((where, search_lift, 0.0, int(mask_confirm.sum()), coverage, 1.0))
+            raw.append((where, search_lift, 0.0, -1.0, int(mask_confirm.sum()), coverage, 1.0))
             continue
         inside, outside = residual_confirm[mask_confirm], residual_confirm[~mask_confirm]
         test = ttest_ind(inside, outside, equal_var=False, alternative="greater")
         se = np.sqrt(inside.var() / len(inside) + outside.var() / len(outside))
         lift = float(inside.mean() - outside.mean())
         lower = float(lift - 1.96 * se)
-        raw.append((where, search_lift, lower, len(inside), coverage, float(test.pvalue)))
+        raw.append((where, search_lift, lift, lower, len(inside), coverage, float(test.pvalue)))
 
     adjusted = _holm(np.asarray([item[-1] for item in raw], dtype=float))
     return [
         ExcessFinding(
-            where=item[0], search_excess=item[1], confirm_excess=0.0, confirm_lower=item[2],
-            confirm_n=item[3], reference_coverage=item[4], p_value=item[5],
+            where=item[0], search_excess=item[1], confirm_excess=item[2], confirm_lower=item[3],
+            confirm_n=item[4], reference_coverage=item[5], p_value=item[6],
             p_adjusted=float(q),
-            confirmed=bool(q <= config.alpha and item[2] > 0
-                           and item[4] >= config.min_reference_coverage),
+            confirmed=bool(q <= config.alpha and item[3] > 0
+                           and item[5] >= config.min_reference_coverage),
         )
         for item, q in zip(raw, adjusted, strict=True)
     ]
