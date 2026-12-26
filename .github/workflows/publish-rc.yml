@@ -1,0 +1,79 @@
+name: publish-rc
+
+on:
+  workflow_run:
+    workflows: ["ci"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: empirica-rc2-publication
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
+      RELEASE_TAG: v1.0.0-rc.2
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Confirm this is still the release candidate
+        run: |
+          git fetch --no-tags origin main
+          test "$(git rev-parse origin/main)" = "$SOURCE_SHA"
+          RELEASE_SHA="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/release/1.0.0-rc.2" --jq '.object.sha')"
+          test "$RELEASE_SHA" = "$SOURCE_SHA"
+          python - <<'PY'
+          from pathlib import Path
+          import tomllib
+
+          package = tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"]
+          runtime = Path("src/empirica/__init__.py").read_text()
+          if package != "1.0.0rc2" or '__version__ = "1.0.0rc2"' not in runtime:
+              raise SystemExit("package and runtime versions must both be 1.0.0rc2")
+          PY
+
+      - name: Do not publish twice
+        id: existing
+        run: |
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-python@v7
+        if: steps.existing.outputs.exists == 'false'
+        with:
+          python-version: "3.13"
+
+      - name: Build and validate Python distributions
+        if: steps.existing.outputs.exists == 'false'
+        run: |
+          python -m pip install --upgrade build twine
+          python -m build
+          python -m twine check dist/*
+          sha256sum dist/* > dist/SHA256SUMS
+
+      - name: Publish GitHub prerelease
+        if: steps.existing.outputs.exists == 'false'
+        run: |
+          gh release create "$RELEASE_TAG" \
+            --target "$SOURCE_SHA" \
+            --title "EMPIRICA 1.0.0-rc.2" \
+            --prerelease \
+            --notes-file .github/RELEASE_NOTES_RC2.md \
+            dist/*
