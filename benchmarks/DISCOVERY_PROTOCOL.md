@@ -23,7 +23,7 @@ The 25% historical reference partition is not used to fit the predictor. The his
 
 - **v0.2 split search:** native split-search method, with independent confirmation and Holm-adjusted Fisher exact tests.
 - **A — matched reference:** fit a logistic domain classifier to reference-versus-deployment features only, convert its probabilities to density-ratio weights, and compare search/confirmation error rates against weighted historical rates within each candidate slice. The weight cap and minimum effective reference sample size are fixed in the configuration. Reference error labels are split into independent candidate-selection and confirmation halves.
-- **B — conditional reference risk:** fit a histogram gradient-boosting model to historical reference errors, predict reference risk for deployment rows, and search/confirm positive within-slice residuals. It uses Holm-adjusted p-values and a Bonferroni simultaneous lower bound; nearest-neighbour coverage is a heuristic. This version does not propagate risk-model fitting uncertainty.
+- **B — conditional reference risk:** split the historical reference cohort into a risk-model fit partition and an independent residual-validation partition. Fit histogram gradient boosting on the first, then compare candidate-slice deployment residuals with held-out historical residuals on confirmation. It uses a Welch-style test, Holm-adjusted p-values and a Bonferroni simultaneous lower bound; nearest-neighbour coverage is a heuristic. It accounts for held-out residual sampling variance but does not propagate risk-model fitting uncertainty.
 - **C — coarsened reference:** create reference-only quantile bins and enumerate one- and two-feature cells. Candidate selection compares search errors to one historical half's cell rate; confirmation compares deployment confirmation errors with the independent second historical half. Cells below the minimum historical count or outside the observed reference feature range are rejected.
 - **v0.1 scanner:** benchmark reimplementation using the legacy scanner and its BH-adjusted search ranking; the top selected candidate is independently confirmed.
 - **error tree:** depth-2 decision-tree candidate selection on search rows; the selected candidate is independently confirmed.
@@ -54,7 +54,77 @@ Scenarios marked as withheld, `none`, and `deploy_label_error` are excluded from
 The JSON artifact records the package-source `code_version`, protocol path, aggregate summaries, null-diagnostic rates and per-case records. Preserve the artifact with the exact workflow run when reporting or comparing results.
 
 
-## Observed exploratory results (CI run 51941817750)
+## Full A/B/C development comparison (CI run 51945574524)
+
+The full comparison completed on commit `1fc62d741dac7c0fe0617c01f531e6d3d6fbd811`,
+with package source code version
+`9b087abcce0623cb010c3eb61042f3229ab2bf58f01686423d47c132b58738ff`. It evaluated 12
+eligible fault scenarios × 3 seeds (36 cases per method), seven methods, and 60 homogeneous-error
+null datasets. There are 252 per-method case rows in the JSON artifact.
+
+| Method | Found | IoU > 0.5, all cases | Mean IoU, misses = 0 | Precision when found | Recall when found | Null alarms |
+|---|---:|---:|---:|---:|---:|---:|
+| v0.2 split search | 36/36 (100.0%) | 30/36 (83.3%) | 0.7888 | 0.8435 | 0.8542 | 2/60 (3.3%) |
+| A — matched reference | 13/36 (36.1%) | 1/36 (2.8%) | 0.0872 | 0.4688 | 0.3227 | 1/60 (1.7%) |
+| B — conditional reference risk | 13/36 (36.1%) | 10/36 (27.8%) | 0.2453 | 0.8153 | 0.7819 | 3/60 (5.0%) |
+| C — coarsened reference | 10/36 (27.8%) | 1/36 (2.8%) | 0.0363 | 0.3380 | 0.1531 | 3/60 (5.0%) |
+| v0.1 scanner | 36/36 (100.0%) | 33/36 (91.7%) | 0.8391 | 0.8916 | 0.9278 | 0/60 (0.0%) |
+| Error tree | 36/36 (100.0%) | 35/36 (97.2%) | 0.8922 | 0.9580 | 0.9297 | 2/60 (3.3%) |
+| SliceLine score | 36/36 (100.0%) | 35/36 (97.2%) | 0.8074 | 0.9571 | 0.8274 | 1/60 (1.7%) |
+
+Precision and recall are conditional on a confirmed finding. Mean IoU and the IoU-over-0.5 recovery
+fraction count misses as zero. The null-alarm fraction is a coarse estimate from only 60 datasets;
+one alarm changes the estimate by 1.7 percentage points. It is a smoke test, not a precise estimate
+of family-wise type-I error.
+
+All three proposed reference-conditioned estimators fail the preliminary recovery gate in this
+development run. A and C each recover a slice above 0.5 IoU in only 1/36 cases (2.8%); B does so in
+10/36 (27.8%). The existing v0.2 method recovers in 30/36 (83.3%), and the three benchmark
+heuristics recover in 33–35/36 cases (91.7–97.2%). Lower null alarm rates do not compensate for
+such poor localization: A has 1/60, B and C have 3/60 each, but their detection/recovery rates are
+far below the comparators. None should replace the existing discovery engine.
+
+The scenario breakdown shows that B is the only reference-conditioned candidate with repeated
+recovery in the shortcut family (3/3), concept reversal (2/3), and systematic label fault (2/3).
+It also recovers 1/3 for concept decoupling, missingness, and the label-random-plus-shortcut
+compound scenario. A and C each recover above 0.5 IoU only once, in the shortcut scenario (1/3).
+No A/B/C estimator recovers above 0.5 IoU in the intrinsic, covariate, covariate-plus-missing,
+label-random, train-feature-corruption or underfit scenarios in this three-seed run. By contrast,
+v0.2 exceeds 0.5 IoU in 30/36 cases.
+
+| Fault scenario | A: IoU > 0.5 | B: IoU > 0.5 | C: IoU > 0.5 | v0.2: IoU > 0.5 |
+|---|---:|---:|---:|---:|
+| concept decouple | 0/3 | 1/3 | 0/3 | 2/3 |
+| concept reverse | 0/3 | 2/3 | 0/3 | 3/3 |
+| covariate | 0/3 | 0/3 | 0/3 | 3/3 |
+| covariate + missing | 0/3 | 0/3 | 0/3 | 3/3 |
+| intrinsic | 0/3 | 0/3 | 0/3 | 3/3 |
+| label random | 0/3 | 0/3 | 0/3 | 1/3 |
+| label random + shortcut | 0/3 | 1/3 | 0/3 | 2/3 |
+| label systematic | 0/3 | 2/3 | 0/3 | 3/3 |
+| missing | 0/3 | 1/3 | 0/3 | 2/3 |
+| shortcut | 1/3 | 3/3 | 1/3 | 3/3 |
+| train feature corruption | 0/3 | 0/3 | 0/3 | 2/3 |
+| underfit | 0/3 | 0/3 | 0/3 | 3/3 |
+
+These are descriptive counts with only three seeds per scenario, not stable subgroup estimates.
+The B-only pilot below is retained solely as a historical development milestone; its earlier
+confirmation design was different, so its metrics should not be pooled with or treated as a
+replication of the current B estimator.
+
+CI run [51945574524](https://github.com/Adhd-prone146588USER/empirica/actions/runs/51945574524)
+passed all five jobs: Python 3.11 and 3.13 unit suites (257 passed per version), PostgreSQL tests
+(62 passed per version), Ruff, mypy, OpenAPI contract checks, web lint/typecheck/tests/build/API
+types, security audits, Docker Compose startup, Playwright end-to-end tests and backup. The same
+run executed and uploaded the development benchmark artifact
+`discovery-study-abc-development-seeds-1300-1302`.
+
+Artifact SHA-256:
+`85b9cf4d75220559721117eef6749ea5c0b7bb0ad665a85dbf663f29734e4f44`.
+It expires 2027-01-25. The benchmark is exploratory only, not a confirmatory evaluation or
+independent replication.
+
+## Initial Estimator B-only pilot (superseded; CI run 51941817750)
 
 The bounded run completed on commit `6a1cff5e650cf1400e44e244f7fc2666f035d03e`, with code version
 `e711db00c4052ee6c02513f613321e2a683428bf813368cb88a6b07fca1e624c`. It evaluated 12 eligible
@@ -101,7 +171,7 @@ Its recorded SHA-256 digest is
 - Three seeds are far too few for stable scenario-level estimates or tight uncertainty intervals.
 - These are generated benchmark populations, not independent real-world replications.
 - A's domain-classifier weights can be misspecified under nonlinear or complex covariate shift; the cap trades variance for bias, and uncertainty in the fitted propensity model is not propagated.
-- B's confirmation test conditions on the fitted historical-risk model; uncertainty from estimating that model is not propagated into the p-value or lower confidence bound.
+- B's held-out residual-validation cohort accounts for historical residual sampling variance, but uncertainty from fitting the risk model is not propagated into the p-value or lower confidence bound.
 - C is a low-complexity one-/two-feature coarsening; it can miss interactions beyond two features and depends on the chosen bin count and minimum cell support.
 - The reference support checks for all three estimators are diagnostics, not formal overlap guarantees.
 - OOF reference errors remain available as a utility, but the primary benchmark path uses a held-out historical cohort scored by the frozen predictor.
